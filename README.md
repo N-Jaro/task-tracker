@@ -1,15 +1,27 @@
 # ระบบติดตามงาน — work.nattapon.io
 
-ระบบติดตามโครงการและงานส่วนตัว พร้อมรายการตรวจสอบสำหรับกรอก E-Office (วิทยาลัยการคอมพิวเตอร์ มข.)
-เข้าใช้ได้คนเดียวด้วยรหัสผ่าน และมี MCP endpoint ให้ Claude อ่านและแก้ไขงานได้โดยตรงจากทุกบทสนทนา
+ระบบติดตามโครงการ งานส่วนตัว การประชุม และรายการตรวจสอบสำหรับกรอก E-Office (วิทยาลัยการคอมพิวเตอร์ มข.)
+ใช้งานได้ทั้งบนคอมพิวเตอร์และมือถือ (PWA) เข้าสู่ระบบด้วยรหัสผ่านหรือลายนิ้วมือ/Face ID (Passkey) พร้อม MCP endpoint ให้ Claude และ Antigravity อ่าน-แก้ไขงานได้โดยตรง
 
 ```
-work.nattapon.io/          หน้าเว็บ (ต้องล็อกอิน)
-work.nattapon.io/mcp       MCP endpoint สำหรับ Claude (OAuth — ต้องใส่รหัสผ่านเพื่ออนุญาตครั้งแรก)
-work.nattapon.io/api/...   API ของหน้าเว็บ (ใช้ session cookie)
+work.nattapon.io/          หน้าเว็บ / PWA (ต้องล็อกอิน)
+work.nattapon.io/mcp       MCP endpoint สำหรับ Claude / Antigravity (OAuth 2.1 + PKCE)
+work.nattapon.io/api/...   REST API ของหน้าเว็บ (session cookie + X-Tracker CSRF guard)
 ```
 
-ข้อมูลเก็บใน SQLite ไฟล์เดียว: `$DATA_DIR/tracker.db` (แนะนำให้เก็บนอกโฟลเดอร์โค้ด เช่น `/home/nattapon/task-tracker-data`)
+ข้อมูลเก็บใน SQLite ไฟล์เดียวที่ `$DATA_DIR/tracker.db` และไฟล์แนบหลักฐานเก็บใน `$DATA_DIR/uploads/` (นอก `public_html` ต้องล็อกอินถึงเปิดดูได้)
+
+---
+
+## ความสามารถหลัก
+
+- **ติดตามงานแบบโฟกัสความค้าง (Task Age):** แสดงระยะเวลาตั้งแต่เพิ่มงาน (เตือนสีเหลืองเมื่อค้าง ≥ 7 วัน, แดงเมื่อ ≥ 30 วัน), เพิ่มงานด่วนในบรรทัดเดียว, กด `+ อัปเดต` บันทึกความคืบหน้าพร้อมวันที่ `[YYYY-MM-DD]` โดยไม่ต้องเปิดหน้าแก้ไข
+- **รองรับมือถือแบบแอป (PWA):** ติดตั้งลงหน้าจอโฮมได้ทั้ง Android และ iOS, แถบนำทางด้านล่าง, หน้าต่างดูรายละเอียดงาน/โครงการแยกจากหน้าแก้ไข, สลับธีมสว่าง/มืดได้
+- **ล็อกอินด้วยลายนิ้วมือ / Face ID (Passkey):** ใช้ WebAuthn ควบคู่กับรหัสผ่านหลัก (session อยู่ได้ 30 วัน)
+- **ปิดโครงการและสรุปผลงาน E-Office:** ปิดโครงการเพื่อเก็บงานย่อยเข้าคลังอัตโนมัติ พร้อมสร้างสรุปผลงานและจัดเข้าหมวดหมู่ 5 ด้านของ E-Office ในรอบประเมิน (14 พ.ย. – 13 พ.ย.) มีปุ่มเพิ่มรายการ E-Office เดี่ยวโดยไม่ต้องสร้างโครงการ
+- **แนบหลักฐานได้ทั้งรูปภาพและเอกสาร:** รองรับรูปภาพ (บีบอัดอัตโนมัติก่อนอัปโหลด) และไฟล์ PDF, Word, Excel, PowerPoint, TXT, CSV, ZIP (สูงสุด 10 MB) — ไฟล์/รูปที่แนบนับเป็นหลักฐาน E-Office ทันที
+- **เชื่อม Google Calendar:** อ่านตารางประชุมจาก `.ics` feed มาแสดงในหน้างาน พร้อมปุ่ม `+ สร้างงาน` และปุ่ม `เพิ่มลง Google Calendar ↗` ในหน้างาน
+- **แจ้งเตือนบนมือถือ (Web Push + Telegram):** สรุปงานตอนเช้าและเตือนก่อนประชุม 15 นาที ทำงานผ่าน DirectAdmin Cron Jobs
 
 ---
 
@@ -21,19 +33,35 @@ work.nattapon.io/api/...   API ของหน้าเว็บ (ใช้ sess
 1. **Account Manager → Subdomain Management** → เพิ่ม `work` (ได้ `work.nattapon.io`)
 2. **Account Manager → SSL Certificates** → ขอ Let's Encrypt SSL ให้ `work.nattapon.io`
 
-### 2. โคลนโค้ดและตั้งค่า `.env` (ผ่าน SSH / MobaXterm)
+### 2. โคลนโค้ดและสร้าง `.env` (ผ่าน SSH / MobaXterm)
 ```bash
 cd ~
-git clone <YOUR_GITHUB_REPO_URL> task-tracker
+git clone <YOUR_REPO_URL> task-tracker
 cd task-tracker
 cp .env.example .env
-
-# สร้างรหัสผ่าน hash (อย่างน้อย 10 ตัวอักษร)
-/opt/alt/alt-nodejs22/root/usr/bin/node scripts/hash-password.js
-# คัดลอกบรรทัด ADMIN_PASSWORD_HASH=... ไปวางใน .env
-nano .env
 ```
-ตรวจค่าใน `.env`:
+
+### 3. สร้าง Node.js App ใน DirectAdmin
+ไปที่ **Extra Features → Setup Node.js App → Create Application**:
+- **Node.js version:** `22`
+- **Application mode:** `Production`
+- **Application root:** `task-tracker` *(อยู่นอก `public_html` เพื่อความปลอดภัย)*
+- **Application URL:** `work.nattapon.io`
+- **Application startup file:** `server.js`
+
+กด **Create** แล้วกด **Run NPM Install**
+
+### 4. ตั้งรหัสผ่าน นำเข้าโครงการเริ่มต้น และเริ่มใช้งาน
+```bash
+source ~/nodevenv/task-tracker/22/bin/activate
+cd ~/task-tracker
+npm run hash-password        # คัดลอก ADMIN_PASSWORD_HASH=... ไปใส่ใน .env
+nano .env                    # ตรวจ PUBLIC_URL, TZ, DATA_DIR, ADMIN_PASSWORD_HASH
+npm run seed                 # นำเข้าโครงการเริ่มต้น (ถ้าต้องการ)
+mkdir -p tmp && touch tmp/restart.txt
+```
+
+ตัวอย่าง `.env`:
 ```env
 PUBLIC_URL=https://work.nattapon.io
 TZ=Asia/Bangkok
@@ -41,96 +69,87 @@ DATA_DIR=/home/nattapon/task-tracker-data
 ADMIN_PASSWORD_HASH=scrypt:...
 ```
 
-### 3. สร้าง Node.js App ใน DirectAdmin
-ไปที่ **Extra Features → Setup Node.js App → Create Application**:
-- **Node.js version:** `22`
-- **Application mode:** `Production`
-- **Application root:** `task-tracker`
-- **Application URL:** `work.nattapon.io`
-- **Application startup file:** `server.js`
-
-กด **Create** แล้วกด **Run NPM Install**
-
-### 4. นำเข้าโครงการเริ่มต้น (16 โครงการ)
-รันใน MobaXterm (หรือกด **Run JS Script → seed** ใน Setup Node.js App):
-```bash
-source ~/nodevenv/task-tracker/22/bin/activate
-cd ~/task-tracker
-npm run seed
-```
-แล้วกด **Restart** ใน Setup Node.js App (หรือ `mkdir -p tmp && touch tmp/restart.txt`)
-
-เปิด `https://work.nattapon.io` → ล็อกอิน → ควรเห็น 16 โครงการ
-
-> **หมายเหตุเรื่อง `Authorization` header (ถ้า Claude เชื่อม `/mcp` แล้วติด 401 ตลอด):**
+> **หมายเหตุเรื่อง `Authorization` header (ถ้า MCP คืน 401 ตลอด):**
 > เพิ่มบรรทัดนี้ไว้ด้านบนสุดของ `~/domains/work.nattapon.io/public_html/.htaccess`:
 > ```apache
 > SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
 > ```
 
-### 5. เชื่อมกับ Claude
-ใน claude.ai: **Settings → Connectors → Add custom connector**
-- Name: `ระบบติดตามงาน`
-- URL: `https://work.nattapon.io/mcp`
-
-กด Connect → หน้า "อนุญาตการเข้าถึง" ของระบบจะเปิดขึ้น → ใส่รหัสผ่าน → เสร็จ
-หลังจากนั้นพูดกับ Claude ได้ทุกบทสนทนา เช่น
-- "เพิ่มงาน ตรวจข้อสอบกลางภาค Data Structure ส่ง 25 ธ.ค."
-- "งานบรรยาย ทสจ. เสร็จแล้ว ใช้ประเมิน E-Office หลักฐานคือหนังสือเชิญ"
-- "สัปดาห์นี้มีอะไรค้างบ้าง" / "รอบ 2570 ด้านวิจัยยังขาดอะไร"
-
-ดู/ยกเลิกแอปที่เชื่อมต่อได้ที่ปุ่ม **การเชื่อมต่อ AI** บนหน้าเว็บ
-
 ---
 
 ## อัปเดตโค้ดแบบง่าย
 
-### วิธี A: รันคำสั่งเดียวผ่าน SSH (MobaXterm)
+### วิธี A: รันคำสั่งเดียวผ่าน SSH
 ```bash
 cd ~/task-tracker && bash scripts/deploy.sh
 ```
-สคริปต์จะ `git pull`, รัน `npm ci --omit=dev` เฉพาะตอนที่ `package-lock.json` เปลี่ยน, แล้ว `touch tmp/restart.txt` ให้ Passenger รีสตาร์ตเองโดยไม่กระทบข้อมูลใน `DATA_DIR`
+สคริปต์จะ `git pull`, รัน `npm install --omit=dev` (รักษา symlink `node_modules` ของ CloudLinux) เมื่อ `package-lock.json` เปลี่ยน และ `touch tmp/restart.txt` เพื่อรีสตาร์ต Passenger โดยไม่กระทบข้อมูลใน `DATA_DIR`
 
 ### วิธี B: อัปเดตอัตโนมัติเมื่อ `git push` (GitHub Actions)
-มี workflow พร้อมแล้วที่ `.github/workflows/deploy.yml` แค่เพิ่ม Repository Secrets ใน GitHub (**Settings → Secrets and variables → Actions**):
+Workflow อยู่ที่ `.github/workflows/deploy.yml` แค่ตั้ง Repository Secrets ใน GitHub (**Settings → Secrets and variables → Actions**):
 - `SSH_HOST`: `nattapon.io`
 - `SSH_USER`: `nattapon`
-- `SSH_KEY`: private SSH key ที่เพิ่ม public key ไว้ใน `~/.ssh/authorized_keys` บนเซิร์ฟเวอร์
+- `SSH_KEY`: private SSH key (เพิ่ม public key ไว้ใน `~/.ssh/authorized_keys` บนเซิร์ฟเวอร์)
 - `SSH_PORT` *(ไม่บังคับ)*: default `22`
 - `APP_DIR` *(ไม่บังคับ)*: default `~/task-tracker`
 
 ---
 
-## เครื่องมือ MCP ที่ Claude ใช้ได้
+## เชื่อมต่อ AI (MCP)
+
+### Claude (`claude.ai`)
+**Settings → Connectors → Add custom connector**
+- Name: `ระบบติดตามงาน`
+- URL: `https://work.nattapon.io/mcp`
+
+### Antigravity
+เพิ่มใน `~/.gemini/config/mcp_config.json`:
+```json
+{
+  "mcpServers": {
+    "task-tracker": {
+      "url": "https://work.nattapon.io/mcp"
+    }
+  }
+}
+```
+จากนั้นเปิด **Plugins → MCP Servers** แล้วกด Sign in เพื่ออนุญาตครั้งแรก
+
+### เครื่องมือ MCP ทั้งหมด (14 tools)
 
 | tool | ทำอะไร |
 |---|---|
-| `summary` | ภาพรวม: งานค้าง เลยกำหนด ครบกำหนด 7 วัน ความคืบหน้าโครงการ |
+| `summary` | ภาพรวมงานค้าง เลยกำหนด ครบกำหนด 7 วัน รายการรอเข้า E-Office และความคืบหน้าโครงการ |
 | `list_projects`, `create_project`, `update_project` | จัดการโครงการ (อ้างถึงด้วย id หรือชื่อบางส่วนได้) |
-| `list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task` | จัดการงาน (`append_note` เพิ่มบันทึกพร้อมวันที่) |
-| `eoffice_catalog` | หน้าและประเภทของ E-Office ตามตัวเลือกจริง |
-| `eoffice_checklist` | รายการประเมินของรอบ แยกตามด้าน พร้อมสถานะและข้อมูลที่ขาด |
-| `upcoming_meetings` | ดึงรายการประชุมจาก Google Calendar (`.ics`) ที่กำลังจะมาถึง |
+| `close_project` | ปิดโครงการ เก็บงานย่อยทั้งหมดเข้าคลัง และสร้างสรุปผลงานอัตโนมัติ |
+| `project_eval_summary` | ดึงสรุปผลงานโครงการพร้อมรายการงานย่อยและหลักฐานทั้งหมดสำหรับกรอก E-Office |
+| `list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task` | จัดการงาน (`append_note` เพิ่มบันทึกพร้อมวันที่, `include_archived` ดูงานในคลัง) |
+| `eoffice_catalog` | รายการ 5 ด้าน หน้า และประเภทของ E-Office ตามตัวเลือกจริง |
+| `eoffice_checklist` | รายการประเมินและโครงการที่ปิดแล้วในรอบ แยกตามด้าน พร้อมสถานะและข้อมูลที่ขาด |
+| `upcoming_meetings` | ดึงรายการประชุมที่กำลังจะมาถึงจาก Google Calendar (`.ics`) |
 
-### เชื่อม Google Calendar (ไม่บังคับ)
-1. เปิด Google Calendar บนเว็บ → **Settings (⚙) → Settings** → เลือกปฏิทินทางซ้าย
-2. เลื่อนลงไปที่ **Integrate calendar** → คัดลอก **Secret address in iCal format** (`https://calendar.google.com/calendar/ical/.../basic.ics`)
-3. เพิ่มลงใน `.env` บนเซิร์ฟเวอร์ (ใส่หลายปฏิทินคั่นด้วย `,` ได้):
-   ```env
-   GCAL_ICS_URL=https://calendar.google.com/calendar/ical/.../basic.ics
-   ```
-4. รีสตาร์ตแอป (`touch ~/task-tracker/tmp/restart.txt`) — รายการประชุมจะขึ้นในหน้า **งาน** พร้อมปุ่ม **+ สร้างงาน** และในหน้าแก้ไขงานมีปุ่ม **เพิ่มลง Google Calendar ↗**
+---
 
-### ตั้งค่าการแจ้งเตือนบนมือถือ (Web Push + Telegram)
-1. **สร้าง VAPID keys (สำหรับ Web Push):**
+## ตั้งค่าเสริม (Google Calendar, Passkey, การแจ้งเตือน)
+
+### 1. Google Calendar (`.ics` feed)
+1. Google Calendar (เว็บ) → **Settings (⚙)** → เลือกปฏิทิน → **Integrate calendar** → คัดลอก **Secret address in iCal format**
+2. ใส่ใน `.env`: `GCAL_ICS_URL=https://calendar.google.com/calendar/ical/.../basic.ics` *(คั่นหลายปฏิทินด้วย `,` ได้)*
+3. รีสตาร์ต (`touch ~/task-tracker/tmp/restart.txt`)
+
+### 2. ลายนิ้วมือ / Face ID (Passkey)
+เปิด `https://work.nattapon.io` (ล็อกอินอยู่แล้ว) → **`⋯` → `AI / MCP`** → **`+ เพิ่มลายนิ้วมือ / Face ID เครื่องนี้`**
+
+### 3. การแจ้งเตือนบนมือถือ (Web Push + Telegram)
+1. สร้าง VAPID keys:
    ```bash
    source ~/nodevenv/task-tracker/22/bin/activate
    cd ~/task-tracker && npm run generate-vapid
    ```
-   คัดลอก `VAPID_PUBLIC_KEY` และ `VAPID_PRIVATE_KEY` ไปใส่ใน `.env`
-2. **Telegram Bot (ไม่บังคับ):** สร้างบอตกับ `@BotFather` แล้วใส่ `TELEGRAM_BOT_TOKEN` และ `TELEGRAM_CHAT_ID` ใน `.env`
-3. รีสตาร์ตแอป (`touch ~/task-tracker/tmp/restart.txt`) → เปิดเว็บในมือถือ → **`⋯` → `AI / MCP`** → กด **`🔔 เปิดการแจ้งเตือนเครื่องนี้`** → กด **`ทดสอบส่ง`**
-4. **ตั้ง Cron Jobs ใน DirectAdmin** (**Advanced Features → Cron Jobs**):
+   ใส่ `VAPID_PUBLIC_KEY` และ `VAPID_PRIVATE_KEY` ใน `.env`
+2. *(ไม่บังคับ)* Telegram Bot: สร้างบอตกับ `@BotFather` แล้วใส่ `TELEGRAM_BOT_TOKEN` และ `TELEGRAM_CHAT_ID` ใน `.env`
+3. รีสตาร์ตแอป → เปิดเว็บ/PWA บนมือถือ → **`⋯` → `AI / MCP`** → **`🔔 เปิดการแจ้งเตือนเครื่องนี้`** → **`ทดสอบส่ง`**
+4. ตั้ง Cron Jobs ใน DirectAdmin (**Advanced Features → Cron Jobs**):
    - สรุปงานตอนเช้า 08:30 ทุกวัน (`30 8 * * *`):
      ```bash
      /home/nattapon/nodevenv/task-tracker/22/bin/node /home/nattapon/task-tracker/scripts/notify.js digest
@@ -140,26 +159,23 @@ cd ~/task-tracker && bash scripts/deploy.sh
      /home/nattapon/nodevenv/task-tracker/22/bin/node /home/nattapon/task-tracker/scripts/notify.js meetings
      ```
 
-ระบบตรวจข้อมูลทุกครั้ง: ประเภท E-Office ต้องตรงกับตัวเลือกจริง วันที่ต้องเป็น YYYY-MM-DD สัดส่วน 0–1
-ไม่มีเครื่องมือลบโครงการ (ลบได้จากหน้าเว็บเท่านั้น)
-
 ---
 
-## ดูแลระบบ
+## ดูแลระบบและสำรองข้อมูล
 
-**สำรองข้อมูล** — ปุ่ม "สำรองข้อมูล" บนหน้าเว็บ (ไฟล์ JSON) หรือตั้ง Cron Job ใน DirectAdmin (**Advanced Features → Cron Jobs**):
+**สำรองข้อมูลอัตโนมัติ** (DirectAdmin Cron Job — สำรองทั้งฐานข้อมูล SQLite และโฟลเดอร์ไฟล์แนบ `uploads/`):
 ```bash
 15 2 * * * sqlite3 /home/nattapon/task-tracker-data/tracker.db ".backup /home/nattapon/task-tracker-data/backup-$(date +\%a).db"
 ```
+หรือกดปุ่ม **สำรองข้อมูล** บนหน้าเว็บเพื่อดาวน์โหลดไฟล์ JSON (หมายเหตุ: JSON สำรองเฉพาะข้อมูลข้อความ — ควรสำรองโฟลเดอร์ `/home/nattapon/task-tracker-data/uploads/` แยกต่างหากด้วย)
 
-**กู้จากไฟล์ JSON**:
+**กู้ข้อมูลจากไฟล์ JSON**:
 ```bash
 source ~/nodevenv/task-tracker/22/bin/activate
 cd ~/task-tracker && node scripts/import.js /path/to/backup.json
 ```
 
-**เปลี่ยนรหัสผ่าน**: รัน `npm run hash-password` แก้ `.env` แล้ว `touch ~/task-tracker/tmp/restart.txt`
-ถ้าต้องการให้ทุกอุปกรณ์และ Claude ออกจากระบบทันที:
+**ออกจากระบบทุกอุปกรณ์และยกเลิก token AI ทั้งหมด**:
 ```bash
 source ~/nodevenv/task-tracker/22/bin/activate
 cd ~/task-tracker && node -e "require('./src/db').db.exec('DELETE FROM sessions; DELETE FROM oauth_tokens')"
@@ -168,11 +184,11 @@ cd ~/task-tracker && node -e "require('./src/db').db.exec('DELETE FROM sessions;
 ---
 
 ## ความปลอดภัย (สรุป)
-- รหัสผ่านเก็บเป็น scrypt hash ใน `.env`; ลองผิด 5 ครั้งต่อ IP ล็อก 15 นาที
-- Session cookie: HttpOnly, Secure, SameSite=Lax; API ที่แก้ข้อมูลต้องมี header `X-Tracker` (กัน CSRF)
-- Token ของ Claude: ใช้ได้ 24 ชม. ต่ออายุด้วย refresh token (หมุนเวียน, 180 วัน) เก็บเป็น hash; OAuth pending state เก็บใน SQLite รองรับการรีสตาร์ตของ Passenger
-- การลงทะเบียน client (DCR) เปิดไว้ตามมาตรฐาน MCP พร้อมระบบล้าง client ที่ไม่ได้ใช้งานอัตโนมัติ
-- หน้าเว็บส่ง `noindex` และ `X-Frame-Options: DENY`
+- รหัสผ่านเก็บเป็น `scrypt` hash ใน `.env`; ลองผิด 5 ครั้งต่อ IP ล็อก 15 นาที; รองรับ WebAuthn Passkey
+- Session cookie: `HttpOnly`, `Secure`, `SameSite=Lax`; API ที่แก้ข้อมูลต้องมี header `X-Tracker: 1` (กัน CSRF)
+- MCP OAuth 2.1 + PKCE: Access token 24 ชม., rotating refresh token 180 วัน, เก็บแบบ hash ใน SQLite พร้อมล้าง unapproved DCR client อัตโนมัติ
+- ไฟล์และรูปภาพแนบเก็บนอก `public_html` และต้องมี session ถึงเข้าถึงได้ผ่าน `/api/uploads/:file`
+- ส่ง header `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex, nofollow`
 
 ## ทดสอบ (สำหรับนักพัฒนา)
 ```bash
@@ -181,4 +197,3 @@ ADMIN_PASSWORD_HASH="$(node scripts/hash-password.js 'test-password-123' | grep 
   PUBLIC_URL=http://localhost:3000 COOKIE_SECURE=false TZ=Asia/Bangkok node server.js &
 BASE=http://localhost:3000 PASSWORD=test-password-123 node scripts/test-oauth-mcp.mjs
 ```
-ทดสอบขั้นตอน OAuth ทั้งหมดแบบเดียวกับ claude.ai และเรียกเครื่องมือ MCP ทุกตัว (22 ข้อ) — ใช้กับฐานข้อมูลทดสอบเท่านั้น เพราะสคริปต์จะสร้างงานทดสอบ

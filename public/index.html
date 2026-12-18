@@ -496,14 +496,22 @@ dialog form{padding:18px;display:grid;gap:12px}
  </form>
 </aside>
 
-<!-- AI Connections Dialog -->
+<!-- AI Connections & Passkey Dialog -->
 <dialog id="dConn">
  <form method="dialog">
-  <h2 style="font-size:18px">การเชื่อมต่อ AI (MCP)</h2>
-  <p style="margin:0;color:var(--mute);font-size:13.5px">แอป AI ที่ได้รับอนุญาตให้อ่านและแก้ไขงานผ่าน MCP ยกเลิกได้ทุกเมื่อ</p>
-  <div class="f"><label>URL สำหรับเพิ่ม Connector</label><input id="mcpUrl" readonly></div>
-  <div id="connList"></div>
-  <div style="display:flex;justify-content:flex-end"><button class="pri">ปิด</button></div>
+  <h2 style="font-size:18px">ความปลอดภัยและการเชื่อมต่อ AI</h2>
+  <fieldset>
+   <legend>ลายนิ้วมือ / Face ID (Passkey)</legend>
+   <p style="margin:0;color:var(--mute);font-size:13px">ลงทะเบียนเครื่องนี้เพื่อเข้าสู่ระบบด้วยลายนิ้วมือหรือ Face ID โดยไม่ต้องพิมพ์รหัสผ่าน</p>
+   <button type="button" class="pri" id="addPasskey">+ เพิ่มลายนิ้วมือ / Face ID เครื่องนี้</button>
+   <div id="pkList"></div>
+  </fieldset>
+  <fieldset>
+   <legend>การเชื่อมต่อ AI (MCP)</legend>
+   <div class="f"><label>URL สำหรับเพิ่ม Connector</label><input id="mcpUrl" readonly></div>
+   <div id="connList"></div>
+  </fieldset>
+  <div style="display:flex;justify-content:flex-end"><button>ปิด</button></div>
  </form>
 </dialog>
 
@@ -1018,6 +1026,7 @@ document.addEventListener('click',async e=>{
   return;
  }
  if(el=g('[data-revoke]')){try{await call('DELETE','/api/connections/'+encodeURIComponent(el.dataset.revoke));el.closest('.trow').remove()}catch(_){el.textContent='ไม่สำเร็จ'}return}
+ if(el=g('[data-del-pk]')){try{await call('DELETE','/api/passkeys/'+encodeURIComponent(el.dataset.delPk));el.closest('.trow').remove();toast('ลบลายนิ้วมือแล้ว')}catch(_){el.textContent='ไม่สำเร็จ'}return}
 });
 
 document.addEventListener('submit',e=>{
@@ -1056,13 +1065,42 @@ $('mobConn').onclick=()=>{$('mobMenu').classList.remove('open');$('openConn').cl
 document.addEventListener('click',e=>{if(!e.target.closest('#mobMenu,#mobMenuBtn'))$('mobMenu').classList.remove('open')});
 ['pSearch','pFilter','pKind','tSearch','tProject','tShow','tSort','round'].forEach(i=>$(i).addEventListener('input',render));
 
+const b64uDec=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const b64uEnc=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+
+async function loadPasskeys(){
+ $('pkList').innerHTML='<div class="empty" style="padding:12px">กำลังโหลด…</div>';
+ try{
+  const ks=await call('GET','/api/passkeys');
+  $('pkList').innerHTML=ks.length?'<div class="list">'+ks.map(k=>`<div class="trow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>${esc(k.name||'อุปกรณ์')}</b><div class="tmeta">เพิ่มเมื่อ ${esc(thTs(k.created))}</div></div><button type="button" data-del-pk="${esc(k.id)}">ลบ</button></div>`).join('')+'</div>':'<div class="empty" style="padding:12px">ยังไม่ได้ลงทะเบียนลายนิ้วมือ</div>';
+ }catch(e){$('pkList').textContent='โหลดไม่สำเร็จ: '+e.message}
+}
+
+$('addPasskey').onclick=async()=>{
+ if(!window.PublicKeyCredential){toast('เบราว์เซอร์นี้ไม่รองรับลายนิ้วมือ / Passkey');return}
+ const btn=$('addPasskey');btn.disabled=true;
+ try{
+  const {challengeId,options}=await call('POST','/api/passkeys/register/options',{});
+  const pk={...options,challenge:b64uDec(options.challenge),user:{...options.user,id:b64uDec(options.user.id)},excludeCredentials:(options.excludeCredentials||[]).map(c=>({...c,id:b64uDec(c.id)}))};
+  const cred=await navigator.credentials.create({publicKey:pk});
+  const resp={id:cred.id,rawId:b64uEnc(cred.rawId),type:cred.type,authenticatorAttachment:cred.authenticatorAttachment||undefined,
+   response:{clientDataJSON:b64uEnc(cred.response.clientDataJSON),attestationObject:b64uEnc(cred.response.attestationObject),transports:cred.response.getTransports?cred.response.getTransports():[]},
+   clientExtensionResults:cred.getClientExtensionResults?cred.getClientExtensionResults():{}};
+  await call('POST','/api/passkeys/register/verify',{challengeId,response:resp});
+  toast('เพิ่มลายนิ้วมือ / Face ID แล้ว');
+  loadPasskeys();
+ }catch(err){if(err.name!=='AbortError'&&err.name!=='NotAllowedError')toast('เพิ่มไม่สำเร็จ: '+err.message)}
+ finally{btn.disabled=false}
+};
+
 $('openConn').onclick=async()=>{
  $('mcpUrl').value=location.origin+'/mcp';
- $('connList').innerHTML='<div class="empty">กำลังโหลด…</div>';
+ $('connList').innerHTML='<div class="empty" style="padding:12px">กำลังโหลด…</div>';
  $('dConn').showModal();
+ loadPasskeys();
  try{
   const cs=await call('GET','/api/connections');
-  $('connList').innerHTML=cs.length?'<div class="list">'+cs.map(c=>`<div class="trow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>${esc(c.name)}</b><div class="tmeta">อนุญาตล่าสุด ${esc(new Date(c.lastAuthorized).toLocaleString('th-TH'))}</div></div><button type="button" data-revoke="${esc(c.id)}">ยกเลิกสิทธิ์</button></div>`).join('')+'</div>':'<div class="empty">ยังไม่มีแอป AI ที่เชื่อมต่อ</div>';
+  $('connList').innerHTML=cs.length?'<div class="list">'+cs.map(c=>`<div class="trow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>${esc(c.name)}</b><div class="tmeta">อนุญาตล่าสุด ${esc(new Date(c.lastAuthorized).toLocaleString('th-TH'))}</div></div><button type="button" data-revoke="${esc(c.id)}">ยกเลิกสิทธิ์</button></div>`).join('')+'</div>':'<div class="empty" style="padding:12px">ยังไม่มีแอป AI ที่เชื่อมต่อ</div>';
  }catch(e){$('connList').textContent='โหลดไม่สำเร็จ: '+e.message}
 };
 

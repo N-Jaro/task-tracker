@@ -28,6 +28,7 @@ const { AREAS, BASE } = require('./src/catalog');
 const auth = require('./src/auth');
 const oauth = require('./src/oauth');
 const calendar = require('./src/calendar');
+const passkey = require('./src/passkey');
 const { buildServer } = require('./src/mcp');
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -79,11 +80,25 @@ app.get('/mcp', bearer, noSession);
 app.delete('/mcp', bearer, noSession);
 
 /* ---------- Web login ---------- */
-app.get('/login', (req, res) => auth.hasSession(req) ? res.redirect('/') : res.type('html').send(auth.page({ title: 'ระบบติดตามงาน', action: '/login', button: 'เข้าสู่ระบบ' })));
+app.get('/login', (req, res) => auth.hasSession(req) ? res.redirect('/') : res.type('html').send(auth.page({ title: 'ระบบติดตามงาน', action: '/login', button: 'เข้าสู่ระบบ', hasPasskeys: passkey.hasPasskeys() })));
 app.post('/login', express.urlencoded({ extended: false }), (req, res) => {
   const r = auth.verifyLogin(req.ip, req.body.password);
-  if (r !== 'ok') return res.status(401).type('html').send(auth.page({ title: 'ระบบติดตามงาน', error: r === 'locked' ? 'ลองผิดหลายครั้ง กรุณารอ 15 นาที' : 'รหัสผ่านไม่ถูกต้อง', action: '/login', button: 'เข้าสู่ระบบ' }));
+  if (r !== 'ok') return res.status(401).type('html').send(auth.page({ title: 'ระบบติดตามงาน', error: r === 'locked' ? 'ลองผิดหลายครั้ง กรุณารอ 15 นาที' : 'รหัสผ่านไม่ถูกต้อง', action: '/login', button: 'เข้าสู่ระบบ', hasPasskeys: passkey.hasPasskeys() }));
   auth.createSession(res); res.redirect('/');
+});
+app.post('/auth/passkey/options', express.json({ limit: '64kb' }), async (req, res) => {
+  try {
+    const out = await passkey.beginAuth(PUBLIC_URL);
+    if (!out) return res.status(404).json({ error: 'ยังไม่ได้ลงทะเบียนลายนิ้วมือ' });
+    res.json(out);
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post('/auth/passkey/verify', express.json({ limit: '64kb' }), async (req, res) => {
+  try {
+    await passkey.finishAuth(PUBLIC_URL, req.body || {});
+    auth.createSession(res);
+    res.json({ ok: true });
+  } catch (e) { res.status(401).json({ error: e.message }); }
 });
 app.post('/logout', (req, res) => { auth.endSession(req, res); res.redirect('/login'); });
 
@@ -113,6 +128,16 @@ api.get('/export', (req, res) => {
 });
 api.get('/connections', (req, res) => res.json(oauth.listConnections()));
 api.delete('/connections/:id', (req, res) => res.json({ revoked: oauth.revokeClient(req.params.id) }));
+api.get('/passkeys', (req, res) => res.json(passkey.listPasskeys()));
+api.post('/passkeys/register/options', async (req, res) => {
+  try { res.json(await passkey.beginRegister(PUBLIC_URL)); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+api.post('/passkeys/register/verify', async (req, res) => {
+  try { res.json(await passkey.finishRegister(PUBLIC_URL, req.body || {}, req.get('user-agent'))); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+api.delete('/passkeys/:id', (req, res) => res.json({ deleted: passkey.removePasskey(req.params.id) }));
 api.get('/calendar', async (req, res) => {
   try {
     const days = Math.min(30, Math.max(1, Number(req.query.days) || 14));

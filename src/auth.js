@@ -63,17 +63,44 @@ setInterval(() => {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // One page used for both the normal login and the "allow AI access" screen.
-function page({ title, intro = '', error = '', action, hidden = {}, button, needPassword = true }) {
+function page({ title, intro = '', error = '', action, hidden = {}, button, needPassword = true, hasPasskeys = false }) {
+  const pkBtn = hasPasskeys ? `<button type="button" id="pkBtn" class="pk">เข้าสู่ระบบด้วยลายนิ้วมือ / Face ID</button><p id="pkErr" class="err" hidden></p><div class="sep">หรือใช้รหัสผ่าน</div>` : '';
+  const pkScript = hasPasskeys ? `<script>
+(function(){
+  const b=document.getElementById('pkBtn'),e=document.getElementById('pkErr');
+  if(!b||!window.PublicKeyCredential){if(b)b.hidden=true;return;}
+  const dec=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0));};
+  const enc=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+  b.onclick=async()=>{
+    e.hidden=true;b.disabled=true;
+    try{
+      const r1=await fetch('/auth/passkey/options',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      const {challengeId,options,error}=await r1.json();if(!r1.ok)throw new Error(error||'เริ่มยืนยันไม่สำเร็จ');
+      const pk={...options,challenge:dec(options.challenge),allowCredentials:(options.allowCredentials||[]).map(c=>({...c,id:dec(c.id)}))};
+      const cred=await navigator.credentials.get({publicKey:pk});
+      const resp={id:cred.id,rawId:enc(cred.rawId),type:cred.type,authenticatorAttachment:cred.authenticatorAttachment||undefined,
+        response:{clientDataJSON:enc(cred.response.clientDataJSON),authenticatorData:enc(cred.response.authenticatorData),signature:enc(cred.response.signature),userHandle:cred.response.userHandle?enc(cred.response.userHandle):null},
+        clientExtensionResults:cred.getClientExtensionResults?cred.getClientExtensionResults():{}};
+      const r2=await fetch('/auth/passkey/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challengeId,response:resp})});
+      const j2=await r2.json();if(!r2.ok)throw new Error(j2.error||'ยืนยันตัวตนไม่สำเร็จ');
+      location.href='/';
+    }catch(err){if(err.name!=='AbortError'&&err.name!=='NotAllowedError'){e.textContent=err.message;e.hidden=false;}b.disabled=false;}
+  };
+})();
+</script>` : '';
   return `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="robots" content="noindex">
-<style>:root{color-scheme:light dark;--acc:#ff4a1c}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--acc);font:16px/1.6 "IBM Plex Sans Thai",system-ui,sans-serif}
-form{background:Canvas;color:CanvasText;padding:28px;border-radius:16px;width:min(380px,calc(100% - 32px));display:grid;gap:14px}
-h1{margin:0;font-size:28px;line-height:1.1}p{margin:0;opacity:.8}input,button{font:inherit;min-height:46px;border-radius:10px;padding:0 12px;border:1px solid #8885}
-button{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600;cursor:pointer}.err{color:var(--acc);font-weight:600}</style></head>
+<style>:root{color-scheme:light dark;--acc:#e5481d}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--acc);font:16px/1.6 "IBM Plex Sans Thai",system-ui,sans-serif}
+form{background:Canvas;color:CanvasText;padding:28px;border-radius:16px;width:min(380px,calc(100% - 32px));display:grid;gap:12px}
+h1{margin:0;font-size:26px;line-height:1.15}p{margin:0;opacity:.8}input,button{font:inherit;min-height:46px;border-radius:10px;padding:0 12px;border:1px solid #8885}
+button{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600;cursor:pointer}
+button.pk{background:CanvasText;color:Canvas;border-color:CanvasText}
+.sep{text-align:center;font-size:13px;opacity:.6;margin:2px 0}.err{color:var(--acc);font-weight:600}</style></head>
 <body><form method="post" action="${esc(action)}"><h1>${esc(title)}</h1>${intro ? `<p>${esc(intro)}</p>` : ''}${error ? `<p class="err">${esc(error)}</p>` : ''}
+${pkBtn}
 ${Object.entries(hidden).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')}
-${needPassword ? '<label for="pw">รหัสผ่าน</label><input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>' : ''}
-<button>${esc(button)}</button></form></body></html>`;
+${needPassword ? '<label for="pw">รหัสผ่าน</label><input id="pw" name="password" type="password" autocomplete="current-password" required' + (hasPasskeys ? '' : ' autofocus') + '>' : ''}
+<button>${esc(button)}</button></form>${pkScript}</body></html>`;
 }
 
 module.exports = { hashPassword, verifyLogin, createSession, hasSession, endSession, requireSession, page, sha };

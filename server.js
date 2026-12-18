@@ -169,7 +169,7 @@ app.use('/api', api);
 
 /* ---------- Public PWA assets (must load without session for Home Screen install) ---------- */
 const pubDir = path.join(__dirname, 'public');
-for (const f of ['manifest.webmanifest', 'sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+for (const f of ['manifest.webmanifest', 'sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'badge-96.png']) {
   app.get('/' + f, (req, res) => res.sendFile(path.join(pubDir, f)));
 }
 

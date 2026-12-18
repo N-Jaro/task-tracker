@@ -8,8 +8,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#f7f6f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111010" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="metaTheme" content="#f7f6f4">
+<script>try{const t=localStorage.getItem('tt_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -36,6 +36,8 @@
   --shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(0,0,0,.04);
   --r:12px;
 }
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.55 "IBM Plex Sans Thai","Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -329,6 +331,7 @@ dialog form{padding:18px;display:grid;gap:12px}
    <a href="#eoffice" data-v="eoffice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg><span>E-Office</span> <span class="cnt" id="cEo">0</span></a>
   </nav>
   <div class="tools">
+   <button type="button" id="themeBtn" aria-label="สลับธีม" title="สลับธีมสว่าง/มืด">🌙</button>
    <button type="button" id="openConn">AI / MCP</button>
    <a href="/api/export">สำรองข้อมูล</a>
    <form method="post" action="/logout"><button>ออก</button></form>
@@ -341,6 +344,7 @@ dialog form{padding:18px;display:grid;gap:12px}
 </header>
 <div class="mob-menu" id="mobMenu">
  <button type="button" id="mobAddProj">+ โครงการใหม่</button>
+ <button type="button" id="mobTheme">🌙 เปลี่ยนเป็นธีมมืด</button>
  <button type="button" id="mobConn">AI / MCP</button>
  <a href="/api/export">สำรองข้อมูล</a>
  <form method="post" action="/logout"><button>ออกจากระบบ</button></form>
@@ -1209,6 +1213,23 @@ $('mobFilter').onclick=()=>{
 $('mobMenuBtn').onclick=e=>{e.stopPropagation();$('mobMenu').classList.toggle('open')};
 $('mobAddProj').onclick=()=>{$('mobMenu').classList.remove('open');openProj(null)};
 $('mobConn').onclick=()=>{$('mobMenu').classList.remove('open');$('openConn').click()};
+function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches}
+function syncThemeUi(){
+ const d=isDark();
+ $('themeBtn').textContent=d?'☀️':'🌙';
+ $('mobTheme').textContent=d?'☀️ เปลี่ยนเป็นธีมสว่าง':'🌙 เปลี่ยนเป็นธีมมืด';
+ const mt=$('metaTheme');if(mt)mt.content=d?'#111010':'#f7f6f4';
+}
+function toggleTheme(){
+ const next=isDark()?'light':'dark';
+ document.documentElement.dataset.theme=next;
+ try{localStorage.setItem('tt_theme',next)}catch(e){}
+ syncThemeUi();
+}
+$('themeBtn').onclick=toggleTheme;
+$('mobTheme').onclick=()=>{$('mobMenu').classList.remove('open');toggleTheme()};
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',syncThemeUi);
+syncThemeUi();
 document.addEventListener('click',e=>{if(!e.target.closest('#mobMenu,#mobMenuBtn'))$('mobMenu').classList.remove('open')});
 ['pSearch','pFilter','pKind','tSearch','tProject','tShow','tSort','round'].forEach(i=>$(i).addEventListener('input',render));
 

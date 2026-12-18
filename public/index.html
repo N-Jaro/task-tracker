@@ -53,7 +53,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* Topbar */
 .topbar{position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top);background:color-mix(in srgb,var(--surf) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.topbar-in{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;flex-wrap:wrap;padding:8px 0}
+.topbar-in{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;flex-wrap:wrap;padding-block:8px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
 .brand-dot{width:28px;height:28px;border-radius:8px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
 .brand span{font-size:16px;font-weight:700}
@@ -219,11 +219,11 @@ dialog form{padding:18px;display:grid;gap:12px}
 
 @media (max-width:720px){
   body{font-size:15px}
-  .wrap{padding:0 12px}
+  .wrap{padding:0 16px}
 
   /* Compact single-row topbar; remove backdrop-filter so fixed bottom nav anchors to viewport */
   .topbar{backdrop-filter:none;background:var(--surf)}
-  .topbar-in{min-height:48px;padding:6px 0;gap:8px;flex-wrap:nowrap}
+  .topbar-in{min-height:48px;padding-block:6px;gap:8px;flex-wrap:nowrap}
   .brand span:last-child{font-size:15px}
   .tools{gap:4px;flex-wrap:nowrap}
   .tools a,.tools button{min-height:32px;padding:0 8px;font-size:12px}

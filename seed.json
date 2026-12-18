@@ -1,0 +1,165 @@
+{
+ "projects": [
+  {
+   "cat": "",
+   "created": 1797589300000,
+   "desc": "เตรียมเอกสารยื่นขอตำแหน่ง รวมถึงหลักฐานการประเมินการสอน",
+   "kind": "personal",
+   "name": "ยื่นขอตำแหน่งผู้ช่วยศาสตราจารย์ (ผศ.)",
+   "page": "",
+   "status": "active",
+   "id": "asst-prof"
+  },
+  {
+   "cat": "",
+   "created": 1797589300000,
+   "desc": "Resume, LinkedIn, การนำเสนอ และการหางาน",
+   "kind": "work",
+   "name": "วิชาเตรียมความพร้อมหางานสำหรับนักศึกษาปีสุดท้าย",
+   "page": "teach-course",
+   "status": "active",
+   "id": "career-prep"
+  },
+  {
+   "cat": "",
+   "created": 1797589300000,
+   "desc": "ใบงานและเฉลย",
+   "kind": "work",
+   "name": "วิชาโครงสร้างข้อมูล (Data Structure 1/69)",
+   "page": "teach-course",
+   "status": "active",
+   "id": "data-structures"
+  },
+  {
+   "cat": "",
+   "created": 1797589300000,
+   "desc": "ข้อเสนอทุน Fundamental Fund ปีงบประมาณ 2571 บันทึกในภาระงานวิจัยเมื่อลงนามสัญญาแล้ว",
+   "kind": "work",
+   "name": "ข้อเสนอทุน FF 2571 – Domain adaptation ของ Earth Embeddings",
+   "page": "re1",
+   "status": "active",
+   "id": "ff2571"
+  },
+  {
+   "cat": "การบริการวิชาการที่เป็นภารกิจของวิทยาลัยการคอมพิวเตอร์",
+   "created": 1797589300000,
+   "desc": "กิจกรรมให้นักเรียนมัธยมปลายสร้างโมเดล AI จำแนกภาพดาวเทียม",
+   "kind": "work",
+   "name": "สถานี GeoAI ค่ายนักเรียน – Forest Watch",
+   "page": "acad1",
+   "status": "active",
+   "id": "geoai-camp"
+  },
+  {
+   "cat": "",
+   "created": 1797589300000,
+   "desc": "ออกแบบรายวิชา แผนการสอน ใบงาน และการประเมินผล",
+   "kind": "work",
+   "name": "รายวิชา GeoAI (16 สัปดาห์)",
+   "page": "teach-course",
+   "status": "active",
+   "id": "geoai-course"
+  },
+  {
+   "cat": "",
+   "created": 1797589300000,
+   "desc": "แนวคิดระบบนำทางบนเว็บ หลายอาคาร หลายชั้น",
+   "kind": "work",
+   "name": "ระบบนำทาง 3 มิติภายในโรงพยาบาล",
+   "page": "",
+   "status": "planning",
+   "id": "hospital-nav"
+  },
+  {
+   "cat": "งานวิจัยที่ไม่ได้รับทุนสนับสนุนจากแหล่งใด และผ่านความเห็นชอบจากหัวหน้าสาขาวิชา",
+   "created": 1797589300000,
+   "desc": "วิเคราะห์ความทรงจำน้ำท่วมร่วมกับการเข้าถึงโครงสร้างพื้นฐาน",
+   "kind": "work",
+   "name": "Notebook วิเคราะห์น้ำท่วมขอนแก่น (Flood memory)",
+   "page": "re1",
+   "status": "active",
+   "id": "kk-flood"
+  },
+  {
+   "cat": "ภาระงานในการเขียนบทความปริทัศน์ (Review Article)",
+   "created": 1797589300000,
+   "desc": "บทความเชิงวิสัยทัศน์/ทบทวนวรรณกรรม ร่วมกับผู้ร่วมวิจัย",
+   "kind": "work",
+   "name": "บทความภาพรวมงานวิจัยภูมิสารสนเทศในประเทศไทย",
+   "page": "re3",
+   "status": "active",
+   "id": "landscape-paper"
+  },
+  {
+   "cat": "การบริการวิชาการที่ได้รับเชิญจากหน่วยงานภายนอกและภายในมหาวิทยาลัยขอนแก่น",
+   "created": 1797589300000,
+   "desc": "ปรับ UI, responsive และไทม์ไลน์การจำลองตาม TOR",
+   "kind": "work",
+   "name": "เว็บไซต์ข้อมูลความเสี่ยงน้ำท่วมจังหวัดน่าน",
+   "page": "acad1",
+   "status": "active",
+   "id": "nan-flood"
+  },
+  {
+   "cat": "",
+   "created": 1797589300000,
+   "desc": "แสดงยอดโอน PromptPay จากการแจ้งเตือนธนาคารใน LINE บนแท็บเล็ต Android",
+   "kind": "personal",
+   "name": "ระบบ POS ตรวจสอบยอด PromptPay",
+   "page": "",
+   "status": "active",
+   "id": "pos"
+  },
+  {
+   "cat": "",
+   "created": 1797589300000,
+   "desc": "เว็บไซต์อ้างอิงดัชนีเชิงสเปกตรัมสองภาษา",
+   "kind": "work",
+   "name": "เว็บไซต์ดัชนีรีโมทเซนซิง (ไทย/อังกฤษ)",
+   "page": "",
+   "status": "active",
+   "id": "rs-indices"
+  },
+  {
+   "cat": "กรรมการหรือคณะทำงานเฉพาะกิจ",
+   "created": 1797589300000,
+   "desc": "ร่วมจัดงานนำเสนอโปสเตอร์และ pitching ของรายวิชา Project I",
+   "kind": "work",
+   "name": "GIS Project Showcase 2026",
+   "page": "manage",
+   "status": "active",
+   "id": "showcase-2026"
+  },
+  {
+   "cat": "",
+   "created": 1797589300000,
+   "desc": "แพลตฟอร์มห้องเรียนแบบ Team-Based Learning และคู่มือผู้สอน (EN/TH)",
+   "kind": "work",
+   "name": "TBL Studio (tbl.nattapon.io)",
+   "page": "re3",
+   "status": "active",
+   "id": "tbl-studio"
+  },
+  {
+   "cat": "การบริการวิชาการที่ได้รับเชิญจากหน่วยงานภายนอกและภายในมหาวิทยาลัยขอนแก่น",
+   "created": 1797589300000,
+   "desc": "ยกระดับรายงานติดตามประเมินผล คทช. ปี 2569 ด้วย Earth Embeddings และ ML",
+   "kind": "work",
+   "name": "รายงาน สคทช. (TLCA) – Earth Embeddings + ML",
+   "page": "acad1",
+   "status": "active",
+   "id": "tlca"
+  },
+  {
+   "cat": "การบริการวิชาการที่ได้รับเชิญจากหน่วยงานภายนอกและภายในมหาวิทยาลัยขอนแก่น",
+   "created": 1797589300000,
+   "desc": "บรรยายรับเชิญให้เจ้าหน้าที่สำนักงานทรัพยากรธรรมชาติและสิ่งแวดล้อมจังหวัด",
+   "kind": "work",
+   "name": "บรรยายให้เจ้าหน้าที่ ทสจ.",
+   "page": "acad1",
+   "status": "active",
+   "id": "tsj-talk"
+  }
+ ],
+ "tasks": []
+}

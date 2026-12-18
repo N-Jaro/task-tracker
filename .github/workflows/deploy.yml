@@ -1,0 +1,33 @@
+name: Deploy to work.nattapon.io
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_SSH_KEY: ${{ secrets.SSH_KEY != '' }}
+    steps:
+      - name: Skip if SSH_KEY secret not configured
+        if: env.HAS_SSH_KEY != 'true'
+        run: echo "SSH_KEY secret not set yet — skipping remote deploy."
+
+      - name: Deploy over SSH
+        if: env.HAS_SSH_KEY == 'true'
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          APP_DIR: ${{ secrets.APP_DIR }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          PORT="${SSH_PORT:-22}"
+          DIR="${APP_DIR:-~/task-tracker}"
+          ssh-keyscan -p "$PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -p "$PORT" "${SSH_USER}@${SSH_HOST}" "cd ${DIR} && bash scripts/deploy.sh"

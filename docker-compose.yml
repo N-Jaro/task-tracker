@@ -1,0 +1,13 @@
+services:
+  task-tracker:
+    build: .
+    container_name: task-tracker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Asia/Bangkok
+    # Only reachable from this machine; Nginx in front handles HTTPS.
+    ports:
+      - "127.0.0.1:3010:3000"
+    volumes:
+      - ./data:/data

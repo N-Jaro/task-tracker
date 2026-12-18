@@ -1,0 +1,122 @@
+'use strict';
+// ระบบติดตามงาน: web page + REST API (password login) + MCP endpoint (OAuth) in one process.
+const fs = require('fs');
+const path = require('path');
+
+// Load .env if present (without overriding env vars already set in DirectAdmin / Docker).
+const envFile = path.join(__dirname, '.env');
+if (fs.existsSync(envFile)) {
+  for (const line of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!m || process.env[m[1]] !== undefined) continue;
+    let v = m[2].trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    process.env[m[1]] = v;
+  }
+}
+if (!process.env.TZ) process.env.TZ = 'Asia/Bangkok';
+
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } = require('@modelcontextprotocol/sdk/server/auth/router.js');
+const { requireBearerAuth } = require('@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js');
+const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
+
+const store = require('./src/db');
+const L = require('./src/logic');
+const { AREAS, BASE } = require('./src/catalog');
+const auth = require('./src/auth');
+const oauth = require('./src/oauth');
+const { buildServer } = require('./src/mcp');
+
+const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, '');
+const PORT = Number(process.env.PORT || 3000);
+if (!process.env.ADMIN_PASSWORD_HASH) console.warn('WARNING: ADMIN_PASSWORD_HASH is not set, so nobody can log in. Run: npm run hash-password');
+
+const app = express();
+app.set('trust proxy', 1);           // behind Nginx
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
+  next();
+});
+app.use(cookieParser());
+
+app.get('/healthz', (req, res) => res.json({ ok: true }));
+
+/* ---------- OAuth (metadata, client registration, authorize, token, revoke) for the MCP connector ---------- */
+const mcpUrl = new URL(PUBLIC_URL + '/mcp');
+app.use(mcpAuthRouter({ provider: oauth.provider, issuerUrl: new URL(PUBLIC_URL), resourceServerUrl: mcpUrl, resourceName: 'ระบบติดตามงาน' }));
+app.post('/oauth/approve', express.urlencoded({ extended: false }), (req, res) => {
+  const id = String(req.body.req || '');
+  if (!oauth.pendingExists(id)) return res.status(400).type('html').send(auth.page({ title: 'คำขอหมดอายุ', intro: 'กรุณาเริ่มเชื่อมต่อใหม่จากแอป AI', action: '#', button: 'ปิด', needPassword: false }));
+  const r = auth.hasSession(req) ? 'ok' : auth.verifyLogin(req.ip, req.body.password);
+  if (r !== 'ok') return res.status(401).type('html').send(auth.page({
+    title: 'อนุญาตการเข้าถึง', error: r === 'locked' ? 'ลองผิดหลายครั้ง กรุณารอ 15 นาที' : 'รหัสผ่านไม่ถูกต้อง',
+    action: '/oauth/approve', hidden: { req: id }, button: 'อนุญาต' }));
+  const to = oauth.approve(id);
+  if (!to) return res.status(400).send('Request expired');
+  res.redirect(302, to);
+});
+
+/* ---------- MCP endpoint (stateless Streamable HTTP) ---------- */
+const bearer = requireBearerAuth({ verifier: oauth.provider, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpUrl) });
+app.post('/mcp', bearer, express.json({ limit: '1mb' }), async (req, res) => {
+  const server = buildServer();
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  res.on('close', () => { transport.close(); server.close(); });
+  try {
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  } catch (e) {
+    console.error('mcp error', e);
+    if (!res.headersSent) res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: null });
+  }
+});
+const noSession = (req, res) => res.status(405).set('Allow', 'POST').json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed' }, id: null });
+app.get('/mcp', bearer, noSession);
+app.delete('/mcp', bearer, noSession);
+
+/* ---------- Web login ---------- */
+app.get('/login', (req, res) => auth.hasSession(req) ? res.redirect('/') : res.type('html').send(auth.page({ title: 'ระบบติดตามงาน', action: '/login', button: 'เข้าสู่ระบบ' })));
+app.post('/login', express.urlencoded({ extended: false }), (req, res) => {
+  const r = auth.verifyLogin(req.ip, req.body.password);
+  if (r !== 'ok') return res.status(401).type('html').send(auth.page({ title: 'ระบบติดตามงาน', error: r === 'locked' ? 'ลองผิดหลายครั้ง กรุณารอ 15 นาที' : 'รหัสผ่านไม่ถูกต้อง', action: '/login', button: 'เข้าสู่ระบบ' }));
+  auth.createSession(res); res.redirect('/');
+});
+app.post('/logout', (req, res) => { auth.endSession(req, res); res.redirect('/login'); });
+
+/* ---------- REST API for the web page (session cookie) ---------- */
+const api = express.Router();
+api.use(auth.requireSession);
+api.use(express.json({ limit: '1mb' }));
+// Cross-site requests can't add this header, so it blocks CSRF on top of SameSite cookies.
+api.use((req, res, next) => (req.method === 'GET' || req.get('X-Tracker') === '1') ? next() : res.status(403).json({ error: 'missing header' }));
+api.get('/data', (req, res) => res.json({ version: store.version(), today: L.today(), projects: store.all('projects'), tasks: store.all('tasks') }));
+api.get('/version', (req, res) => res.json({ version: store.version() }));
+for (const c of ['projects', 'tasks']) {
+  const clean = c === 'tasks' ? L.cleanTask : L.cleanProject;
+  api.put(`/${c}/:id`, (req, res) => {
+    try {
+      const id = req.params.id;
+      if (!id || id.length > 100) throw new L.InputError('bad id');
+      const prev = store.get(c, id) || {};
+      res.json(store.put(c, { id, ...clean(req.body || {}, prev) }));
+    } catch (e) { res.status(e instanceof L.InputError ? 400 : 500).json({ error: e.message }); }
+  });
+  api.delete(`/${c}/:id`, (req, res) => res.json({ deleted: store.remove(c, req.params.id) }));
+}
+api.get('/export', (req, res) => {
+  res.set('Content-Disposition', `attachment; filename="tracker-backup-${L.today()}.json"`);
+  res.json({ exported: new Date().toISOString(), projects: store.all('projects'), tasks: store.all('tasks') });
+});
+api.get('/connections', (req, res) => res.json(oauth.listConnections()));
+api.delete('/connections/:id', (req, res) => res.json({ revoked: oauth.revokeClient(req.params.id) }));
+app.use('/api', api);
+
+/* ---------- Web page ---------- */
+const catalogJs = `window.AREAS=${JSON.stringify(AREAS).replace(/</g, '\\u003c')};window.EO_BASE=${JSON.stringify(BASE)};`;
+app.get('/catalog.js', auth.requireSession, (req, res) => res.type('application/javascript').send(catalogJs));
+app.use(auth.requireSession, express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: 0 }));
+
+app.listen(PORT, () => console.log(`ระบบติดตามงาน on :${PORT}  (public URL ${PUBLIC_URL}, data in ${store.DATA_DIR})`));

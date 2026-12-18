@@ -191,12 +191,30 @@ main.wrap{padding-top:18px;padding-bottom:84px}
 .backdrop.open{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--surf);border-left:1px solid var(--line);z-index:41;display:flex;flex-direction:column;overflow:hidden;transform:translateX(100%);transition:transform .2s cubic-bezier(.22,1,.36,1);box-shadow:-12px 0 40px rgba(0,0,0,.18)}
 .drawer.open{transform:translateX(0)}
-.drawer form{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
+.drawer form,.drawer .dview{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
 .dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex-shrink:0}
 .dh h2{font-size:18px}
+.dh-acts{display:flex;align-items:center;gap:6px}
 .db{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px 18px;display:grid;gap:14px;align-content:start}
 .df{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px;border-top:1px solid var(--line);background:var(--surf);flex-shrink:0}
 .df div{display:flex;gap:8px}
+.tv-title{font-size:19px;font-weight:700;line-height:1.35;margin:0;word-break:break-word}
+.tv-sec{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-top:4px}
+.tv-log{display:grid;gap:8px}
+.tv-entry{background:var(--surf2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;word-break:break-word}
+.tv-entry .tv-date{display:inline-block;font-size:11.5px;font-weight:700;color:var(--acc);margin-bottom:3px}
+.tv-entry a{color:var(--acc);text-decoration:underline}
+.tv-compose{display:flex;gap:8px;width:100%;align-items:center}
+.tv-compose input{flex:1;min-height:40px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:15px}
+.tv-compose input:focus{border-color:var(--acc);outline:none}
+.tv-compose button{min-height:40px;padding:0 16px;flex-shrink:0}
+details.fold{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+details.fold summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--ink);list-style:none;display:flex;align-items:center;justify-content:space-between}
+details.fold summary::-webkit-details-marker{display:none}
+details.fold summary::after{content:'▾';color:var(--mute);font-size:12px}
+details.fold[open] summary{margin-bottom:10px}
+details.fold[open] summary::after{content:'▴'}
+details.fold .fold-body{display:grid;gap:10px}
 .f{display:grid;gap:5px}
 .f label{font-size:12.5px;color:var(--mute);font-weight:600}
 .f input,.f select,.f textarea{min-height:38px;border:1px solid var(--line);border-radius:9px;padding:7px 11px;background:var(--bg);font-size:14px;width:100%}
@@ -286,7 +304,7 @@ dialog form{padding:18px;display:grid;gap:12px}
   .dh{padding:12px 16px}
   .db{padding:14px 16px}
   .df{padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
-  .f input,.f select,.f textarea,.pt-add input{font-size:16px;min-height:42px}
+  .f input,.f select,.f textarea,.pt-add input,.tv-compose input{font-size:16px;min-height:42px}
   .seg button{min-height:38px;font-size:13.5px}
   .two,.three{grid-template-columns:1fr}
 
@@ -403,12 +421,43 @@ dialog form{padding:18px;display:grid;gap:12px}
 
 <div class="backdrop" id="backdrop"></div>
 
-<!-- Task Slide-Over Drawer -->
+<!-- Task Slide-Over Drawer (Detail View + Edit Form) -->
 <aside class="drawer" id="dTask" aria-hidden="true">
+ <div class="dview" id="tView" hidden>
+  <div class="dh">
+   <span class="pill">รายละเอียดงาน</span>
+   <div class="dh-acts">
+    <button type="button" id="tToEdit">แก้ไข</button>
+    <button type="button" class="ghost" id="tViewClose" aria-label="ปิด">✕</button>
+   </div>
+  </div>
+  <div class="db">
+   <h3 class="tv-title" id="tvTitle"></h3>
+   <div class="tmeta" id="tvMeta"></div>
+   <div class="seg" id="tvStatusSeg">
+    <button type="button" data-val="todo">ยังไม่เริ่ม</button>
+    <button type="button" data-val="doing">กำลังทำ</button>
+    <button type="button" data-val="done">เสร็จแล้ว</button>
+   </div>
+   <button type="button" class="gcal-btn" id="tvGcal" hidden>📅 เพิ่มลง Google Calendar ↗</button>
+   <div class="tv-sec">อัปเดตและบันทึก</div>
+   <div class="tv-log" id="tvNotes"></div>
+  </div>
+  <form class="df" id="fQuickUpd">
+   <div class="tv-compose">
+    <input id="tvInput" placeholder="เพิ่มอัปเดตความคืบหน้าวันนี้…" autocomplete="off">
+    <button class="pri" type="submit">ส่ง</button>
+   </div>
+  </form>
+ </div>
+
  <form id="fTask">
   <div class="dh">
    <h2 id="dTaskH">แก้ไขงาน</h2>
-   <button type="button" class="ghost" id="tClose" aria-label="ปิด">✕</button>
+   <div class="dh-acts">
+    <button type="button" id="tToView" hidden>ดูรายละเอียด</button>
+    <button type="button" class="ghost" id="tClose" aria-label="ปิด">✕</button>
+   </div>
   </div>
   <div class="db">
    <div class="timeline" id="tTimeline" hidden></div>
@@ -440,13 +489,18 @@ dialog form{padding:18px;display:grid;gap:12px}
     </div>
    </div>
    <div class="f"><label for="t_notes">บันทึก/รายละเอียดทั้งหมด</label><textarea id="t_notes" placeholder="บันทึกความคืบหน้า ลิงก์ หรือรายละเอียดงาน"></textarea></div>
-   <div class="three">
-    <div class="f"><label for="t_due">วันที่ / กำหนดส่ง</label><input id="t_due" type="date"></div>
-    <div class="f"><label for="t_start">เริ่ม (ไม่บังคับ)</label><input id="t_start" type="time"></div>
-    <div class="f"><label for="t_end">สิ้นสุด</label><input id="t_end" type="time"></div>
-   </div>
-   <div class="f"><label for="t_loc">สถานที่ / ลิงก์ประชุม (ไม่บังคับ)</label><input id="t_loc" placeholder="ห้องประชุม หรือลิงก์ Google Meet / Zoom"></div>
-   <button type="button" class="gcal-btn" id="tGcal">📅 เพิ่มลง Google Calendar ↗</button>
+   <details class="fold" id="meetFold">
+    <summary>📅 กำหนดส่ง / เวลานัดประชุม (ไม่บังคับ)</summary>
+    <div class="fold-body">
+     <div class="three">
+      <div class="f"><label for="t_due">วันที่ / กำหนดส่ง</label><input id="t_due" type="date"></div>
+      <div class="f"><label for="t_start">เริ่ม</label><input id="t_start" type="time"></div>
+      <div class="f"><label for="t_end">สิ้นสุด</label><input id="t_end" type="time"></div>
+     </div>
+     <div class="f"><label for="t_loc">สถานที่ / ลิงก์ประชุม</label><input id="t_loc" placeholder="ห้องประชุม หรือลิงก์ Google Meet / Zoom"></div>
+     <button type="button" class="gcal-btn" id="tGcal">📅 เพิ่มลง Google Calendar ↗</button>
+    </div>
+   </details>
    <label class="cb"><input type="checkbox" id="t_eval"> ใช้งานนี้ในการประเมิน E-Office</label>
    <fieldset id="evalBox">
     <legend>ข้อมูลสำหรับบันทึก E-Office</legend>
@@ -571,7 +625,8 @@ function lastNoteLine(notes){
 }
 
 let projects=[],tasks=[],cal={configured:false,events:[],collapsed:false};
-const S={editTask:null,editProj:null,drawer:null,inlineNoteId:null,taskStatus:'todo',taskPri:'normal'};
+const S={editTask:null,editProj:null,drawer:null,taskMode:'edit',inlineNoteId:null,taskStatus:'todo',taskPri:'normal'};
+const linkify=s=>esc(s).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 
 function addMin(hhmm,mins){
  const [h,m]=hhmm.split(':').map(Number);const tot=(h*60+m+mins)%1440;
@@ -840,6 +895,10 @@ function render(){
  stats();
  if(v==='tasks')renderTasks();else if(v==='projects')renderProjects();else renderEo();
  if(S.drawer==='proj'&&S.editProj)renderProjTasks();
+ if(S.drawer==='task'&&S.taskMode==='view'&&S.editTask){
+  const latest=tasks.find(x=>x.id===S.editTask.id);
+  if(latest){S.editTask={...latest,_new:false};renderTaskDetail(latest)}
+ }
 }
 addEventListener('hashchange',render);
 
@@ -860,7 +919,7 @@ function closeDrawers(){
  ['dTask','dProj'].forEach(id=>{$(id).classList.remove('open');$(id).setAttribute('aria-hidden','true')});
 }
 $('backdrop').onclick=closeDrawers;
-$('tClose').onclick=$('tCancel').onclick=closeDrawers;
+$('tClose').onclick=$('tCancel').onclick=$('tViewClose').onclick=closeDrawers;
 $('pClose').onclick=$('pCancel').onclick=closeDrawers;
 
 /* ---------- page/category selects ---------- */
@@ -868,14 +927,35 @@ function fillPage(sel,val){sel.innerHTML='<option value="">— ไม่ระ�
 function fillCat(sel,page,val){const c=PAGE[page]?.c||[];sel.innerHTML=c.length?'<option value="">— เลือก —</option>'+c.map(x=>`<option>${esc(x)}</option>`).join(''):'<option value="">(หน้านี้ไม่มีรายการประเภท)</option>';sel.disabled=!c.length;sel.value=val||''}
 function setSeg(id,val){$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.val===val))}
 
-/* ---------- task drawer ---------- */
-function openTask(id,preset={}){
- const t=id?tasks.find(x=>x.id===id):{id:uid(),title:'',status:'todo',priority:'normal',created:Date.now(),...preset};
- if(!t)return;
- S.editTask={...t,_new:!id};S.taskStatus=t.status||'todo';S.taskPri=t.priority||'normal';
- $('dTaskH').textContent=id?'แก้ไขงาน':'งานใหม่';
+/* ---------- task drawer (detail view + edit form) ---------- */
+function renderTaskDetail(t){
+ const p=proj(t.project),td=today(),late=t.status!=='done'&&t.due&&t.due<td;
+ $('tvTitle').textContent=t.title||'';
+ $('tvMeta').innerHTML=[
+  ageBadge(t),
+  p?`<span class="pill">${esc(p.name)}</span>`:'',
+  t.priority==='high'?'<span class="pill danger">สำคัญสูง</span>':'',
+  t.due?`<span class="pill ${late?'danger':''}">${late?'เลยกำหนด ':'กำหนด '}${thDate(t.due)}</span>`:'',
+  t.start?`<span class="pill">🕒 ${esc(t.start)}${t.end?'–'+esc(t.end):''}</span>`:'',
+  t.loc&&/^https?:\/\//i.test(t.loc)?`<a class="pill link" href="${esc(t.loc)}" target="_blank" rel="noopener" style="text-decoration:none">เข้าร่วม ↗</a>`:t.loc?`<span class="pill">📍 ${esc(t.loc)}</span>`:'',
+  t.eval?`<span class="pill ${t.entered?'ok':'acc'}">E-Office${t.entered?' ✓':''}</span>`:''
+ ].filter(Boolean).join('');
+ setSeg('tvStatusSeg',t.status||'todo');
+ $('tvGcal').hidden=!(t.due||t.start);
+ const lines=(t.notes||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ $('tvNotes').innerHTML=lines.length?lines.map(l=>{
+  const m=l.match(/^\[(\d{4}-\d{2}-\d{2})\]\s*(.*)$/);
+  if(m)return `<div class="tv-entry"><span class="tv-date">${esc(thDate(m[1]))}</span><div>${linkify(m[2])}</div></div>`;
+  return `<div class="tv-entry">${linkify(l)}</div>`;
+ }).join(''):'<div class="empty" style="padding:18px">ยังไม่มีบันทึกอัปเดต — พิมพ์ด้านล่างเพื่อบันทึกความคืบหน้า</div>';
+}
+
+function populateTaskForm(t,isNew){
+ S.taskStatus=t.status||'todo';S.taskPri=t.priority||'normal';
+ $('dTaskH').textContent=isNew?'งานใหม่':'แก้ไขงาน';
+ $('tToView').hidden=isNew;
  const tl=$('tTimeline');
- if(id&&t.created){
+ if(!isNew&&t.created){
   const d=ageDays(t.created);
   tl.innerHTML=`<span>สร้างเมื่อ <b>${esc(thTs(t.created))}</b> (${d===0?'วันนี้':d+' วันที่แล้ว'})</span>`+(t.updated?`<span>อัปเดตล่าสุด <b>${esc(thTs(t.updated))}</b></span>`:'');
   tl.hidden=false;
@@ -883,12 +963,71 @@ function openTask(id,preset={}){
  $('t_project').innerHTML='<option value="">— ไม่ระบุโครงการ —</option>'+projects.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
  $('t_title').value=t.title||'';$('t_project').value=t.project||'';$('t_due').value=t.due||'';$('t_start').value=t.start||'';$('t_end').value=t.end||'';$('t_loc').value=t.loc||'';$('t_notes').value=t.notes||'';$('t_append').value='';
  setSeg('t_status_seg',S.taskStatus);setSeg('t_pri_seg',S.taskPri);
+ $('meetFold').open=!!(t.due||t.start||t.end||t.loc);
  $('t_eval').checked=!!t.eval;fillPage($('t_page'),t.page);fillCat($('t_cat'),t.page,t.cat);
  $('t_date').value=t.date||'';$('t_share').value=t.share??'';$('t_ev').value=t.ev||'';$('t_entered').checked=!!t.entered;
- $('evalBox').hidden=!t.eval;$('tDel').hidden=!id;
- openDrawer('task');
- $('t_title').focus();
+ $('evalBox').hidden=!t.eval;$('tDel').hidden=isNew;
 }
+
+function setTaskMode(mode){
+ S.taskMode=mode;
+ $('tView').hidden=mode!=='view';
+ $('fTask').hidden=mode!=='edit';
+}
+
+function openTask(id,preset={}){
+ const t=id?tasks.find(x=>x.id===id):{id:uid(),title:'',status:'todo',priority:'normal',created:Date.now(),...preset};
+ if(!t)return;
+ S.editTask={...t,_new:!id};
+ const isMob=window.matchMedia('(max-width:720px)').matches;
+ if(id&&isMob){
+  renderTaskDetail(t);
+  $('tvInput').value='';
+  setTaskMode('view');
+  openDrawer('task');
+ }else{
+  populateTaskForm(t,!id);
+  setTaskMode('edit');
+  openDrawer('task');
+  $('t_title').focus();
+ }
+}
+
+$('tToEdit').onclick=()=>{
+ if(!S.editTask)return;
+ const cur=tasks.find(x=>x.id===S.editTask.id)||S.editTask;
+ S.editTask={...cur,_new:false};
+ populateTaskForm(cur,false);
+ setTaskMode('edit');
+};
+$('tToView').onclick=()=>{
+ if(!S.editTask||S.editTask._new)return;
+ const cur=tasks.find(x=>x.id===S.editTask.id)||S.editTask;
+ S.editTask={...cur,_new:false};
+ renderTaskDetail(cur);
+ setTaskMode('view');
+};
+$('tvStatusSeg').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||!S.editTask)return;
+ const cur=tasks.find(x=>x.id===S.editTask.id);if(!cur)return;
+ const next=b.dataset.val;
+ put('tasks',{...cur,status:next,doneAt:next==='done'?(cur.doneAt||today()):''});
+});
+$('tvGcal').onclick=()=>{
+ if(!S.editTask)return;
+ const cur=tasks.find(x=>x.id===S.editTask.id)||S.editTask;
+ window.open(gcalUrl(cur),'_blank','noopener');
+};
+$('fQuickUpd').addEventListener('submit',e=>{
+ e.preventDefault();
+ if(!S.editTask)return;
+ const txt=$('tvInput').value.trim();if(!txt)return;
+ const cur=tasks.find(x=>x.id===S.editTask.id);if(!cur)return;
+ const prev={...cur},notes=((cur.notes||'').trim()?(cur.notes.trim()+'\n'):'')+`[${today()}] ${txt}`;
+ $('tvInput').value='';
+ put('tasks',{...cur,notes});
+ toast('บันทึกอัปเดตแล้ว',()=>put('tasks',prev));
+});
 $('t_status_seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.taskStatus=b.dataset.val;setSeg('t_status_seg',S.taskStatus)});
 $('t_pri_seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.taskPri=b.dataset.val;setSeg('t_pri_seg',S.taskPri)});
 function appendDrawerNote(){

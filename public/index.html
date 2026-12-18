@@ -555,10 +555,19 @@ dialog form{padding:18px;display:grid;gap:12px}
  </form>
 </aside>
 
-<!-- AI Connections & Passkey Dialog -->
+<!-- AI Connections, Passkey & Notifications Dialog -->
 <dialog id="dConn">
  <form method="dialog">
-  <h2 style="font-size:18px">ความปลอดภัยและการเชื่อมต่อ AI</h2>
+  <h2 style="font-size:18px">ตั้งค่า ความปลอดภัย และการเชื่อมต่อ</h2>
+  <fieldset>
+   <legend>การแจ้งเตือน (Push &amp; Telegram)</legend>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" class="pri" id="enablePush">🔔 เปิดการแจ้งเตือนเครื่องนี้</button>
+    <button type="button" id="testPush">ทดสอบส่ง</button>
+   </div>
+   <div id="pushInfo" class="tmeta"></div>
+   <div id="pushList"></div>
+  </fieldset>
   <fieldset>
    <legend>ลายนิ้วมือ / Face ID (Passkey)</legend>
    <p style="margin:0;color:var(--mute);font-size:13px">ลงทะเบียนเครื่องนี้เพื่อเข้าสู่ระบบด้วยลายนิ้วมือหรือ Face ID โดยไม่ต้องพิมพ์รหัสผ่าน</p>
@@ -1178,6 +1187,7 @@ document.addEventListener('click',async e=>{
  }
  if(el=g('[data-revoke]')){try{await call('DELETE','/api/connections/'+encodeURIComponent(el.dataset.revoke));el.closest('.trow').remove()}catch(_){el.textContent='ไม่สำเร็จ'}return}
  if(el=g('[data-del-pk]')){try{await call('DELETE','/api/passkeys/'+encodeURIComponent(el.dataset.delPk));el.closest('.trow').remove();toast('ลบลายนิ้วมือแล้ว')}catch(_){el.textContent='ไม่สำเร็จ'}return}
+ if(el=g('[data-del-push]')){try{await call('DELETE','/api/push/subscribe',{endpoint:el.dataset.delPush});el.closest('.trow').remove();toast('ยกเลิกการแจ้งเตือนเครื่องนี้แล้ว')}catch(_){el.textContent='ไม่สำเร็จ'}return}
 });
 
 document.addEventListener('submit',e=>{
@@ -1261,10 +1271,54 @@ $('addPasskey').onclick=async()=>{
  finally{btn.disabled=false}
 };
 
+let pushVapidKey='';
+async function loadPush(){
+ $('pushInfo').innerHTML='';$('pushList').innerHTML='';
+ try{
+  const cfg=await call('GET','/api/push/config');
+  pushVapidKey=cfg.vapidPublicKey||'';
+  $('pushInfo').innerHTML=[
+   `<span class="pill ${pushVapidKey?'ok':'warn'}">Web Push: ${pushVapidKey?'พร้อมใช้งาน':'ยังไม่ได้ใส่ VAPID ใน .env'}</span>`,
+   `<span class="pill ${cfg.telegramConfigured?'ok':''}">Telegram: ${cfg.telegramConfigured?'เชื่อมต่อแล้ว':'ยังไม่ได้ตั้งค่า'}</span>`
+  ].join('');
+  $('enablePush').disabled=!pushVapidKey;
+  $('pushList').innerHTML=cfg.subscriptions.length?'<div class="list">'+cfg.subscriptions.map(s=>`<div class="trow" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><b>${esc(s.name||'อุปกรณ์')}</b><div class="tmeta">เปิดเมื่อ ${esc(thTs(s.created))}</div></div><button type="button" data-del-push="${esc(s.endpoint)}">ลบ</button></div>`).join('')+'</div>':'';
+ }catch(e){$('pushInfo').textContent='โหลดไม่สำเร็จ: '+e.message}
+}
+
+$('enablePush').onclick=async()=>{
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+  toast('เบราว์เซอร์นี้ไม่รองรับ Web Push (บน iPhone ต้องเพิ่มลงหน้าจอโฮมก่อน)');return;
+ }
+ if(!pushVapidKey){toast('ยังไม่ได้ตั้งค่า VAPID_PUBLIC_KEY ใน .env');return}
+ const btn=$('enablePush');btn.disabled=true;
+ try{
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted')throw new Error('ยังไม่ได้อนุญาตการแจ้งเตือน');
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uDec(pushVapidKey)});
+  await call('POST','/api/push/subscribe',sub.toJSON());
+  toast('เปิดการแจ้งเตือนเครื่องนี้แล้ว');
+  loadPush();
+ }catch(err){toast('เปิดไม่สำเร็จ: '+err.message)}
+ finally{btn.disabled=!pushVapidKey}
+};
+
+$('testPush').onclick=async()=>{
+ const btn=$('testPush');btn.disabled=true;
+ try{
+  const r=await call('POST','/api/push/test',{});
+  toast(`ส่งแล้ว (Push: ${r.push?.ok||0} เครื่อง · Telegram: ${r.telegram?'สำเร็จ':'ไม่ได้ตั้งค่า'})`);
+ }catch(e){toast('ส่งไม่สำเร็จ: '+e.message)}
+ finally{btn.disabled=false}
+};
+
 $('openConn').onclick=async()=>{
  $('mcpUrl').value=location.origin+'/mcp';
  $('connList').innerHTML='<div class="empty" style="padding:12px">กำลังโหลด…</div>';
  $('dConn').showModal();
+ loadPush();
  loadPasskeys();
  try{
   const cs=await call('GET','/api/connections');

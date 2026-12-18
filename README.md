@@ -121,6 +121,25 @@ cd ~/task-tracker && bash scripts/deploy.sh
    ```
 4. รีสตาร์ตแอป (`touch ~/task-tracker/tmp/restart.txt`) — รายการประชุมจะขึ้นในหน้า **งาน** พร้อมปุ่ม **+ สร้างงาน** และในหน้าแก้ไขงานมีปุ่ม **เพิ่มลง Google Calendar ↗**
 
+### ตั้งค่าการแจ้งเตือนบนมือถือ (Web Push + Telegram)
+1. **สร้าง VAPID keys (สำหรับ Web Push):**
+   ```bash
+   source ~/nodevenv/task-tracker/22/bin/activate
+   cd ~/task-tracker && npm run generate-vapid
+   ```
+   คัดลอก `VAPID_PUBLIC_KEY` และ `VAPID_PRIVATE_KEY` ไปใส่ใน `.env`
+2. **Telegram Bot (ไม่บังคับ):** สร้างบอตกับ `@BotFather` แล้วใส่ `TELEGRAM_BOT_TOKEN` และ `TELEGRAM_CHAT_ID` ใน `.env`
+3. รีสตาร์ตแอป (`touch ~/task-tracker/tmp/restart.txt`) → เปิดเว็บในมือถือ → **`⋯` → `AI / MCP`** → กด **`🔔 เปิดการแจ้งเตือนเครื่องนี้`** → กด **`ทดสอบส่ง`**
+4. **ตั้ง Cron Jobs ใน DirectAdmin** (**Advanced Features → Cron Jobs**):
+   - สรุปงานตอนเช้า 08:30 ทุกวัน (`30 8 * * *`):
+     ```bash
+     /home/nattapon/nodevenv/task-tracker/22/bin/node /home/nattapon/task-tracker/scripts/notify.js digest
+     ```
+   - เตือนก่อนประชุม 15 นาที ทุก 5 นาที (`*/5 * * * *`):
+     ```bash
+     /home/nattapon/nodevenv/task-tracker/22/bin/node /home/nattapon/task-tracker/scripts/notify.js meetings
+     ```
+
 ระบบตรวจข้อมูลทุกครั้ง: ประเภท E-Office ต้องตรงกับตัวเลือกจริง วันที่ต้องเป็น YYYY-MM-DD สัดส่วน 0–1
 ไม่มีเครื่องมือลบโครงการ (ลบได้จากหน้าเว็บเท่านั้น)
 

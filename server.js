@@ -29,6 +29,7 @@ const auth = require('./src/auth');
 const oauth = require('./src/oauth');
 const calendar = require('./src/calendar');
 const passkey = require('./src/passkey');
+const notify = require('./src/notify');
 const { buildServer } = require('./src/mcp');
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -138,6 +139,26 @@ api.post('/passkeys/register/verify', async (req, res) => {
   catch (e) { res.status(400).json({ error: e.message }); }
 });
 api.delete('/passkeys/:id', (req, res) => res.json({ deleted: passkey.removePasskey(req.params.id) }));
+api.get('/push/config', (req, res) => res.json({
+  vapidPublicKey: notify.vapidPublicKey(),
+  telegramConfigured: notify.telegramConfigured(),
+  subscriptions: notify.listSubs()
+}));
+api.post('/push/subscribe', (req, res) => {
+  try { res.json(notify.saveSub(req.body, req.get('user-agent'))); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+api.delete('/push/subscribe', (req, res) => res.json({ deleted: notify.removeSub(String(req.body?.endpoint || '')) }));
+api.post('/push/test', async (req, res) => {
+  try {
+    res.json(await notify.sendAll({
+      title: '🔔 ทดสอบการแจ้งเตือน',
+      body: 'ระบบแจ้งเตือน work.nattapon.io ทำงานปกติแล้ว',
+      url: '/#tasks',
+      tag: 'test'
+    }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 api.get('/calendar', async (req, res) => {
   try {
     const days = Math.min(30, Math.max(1, Number(req.query.days) || 14));

@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (token_hash TEXT PRIMARY KEY, kind TEXT 
 CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, public_key TEXT NOT NULL, counter INTEGER NOT NULL,
   transports TEXT, name TEXT, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS webauthn_challenges (id TEXT PRIMARY KEY, challenge TEXT NOT NULL, kind TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS push_subscriptions (endpoint TEXT PRIMARY KEY, data TEXT NOT NULL, name TEXT, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS notif_log (k TEXT PRIMARY KEY, sent_at INTEGER NOT NULL);
 `);
 
 const COLS = { projects: 'projects', tasks: 'tasks' };

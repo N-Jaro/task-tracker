@@ -106,7 +106,7 @@ app.post('/logout', (req, res) => { auth.endSession(req, res); res.redirect('/lo
 /* ---------- REST API for the web page (session cookie) ---------- */
 const api = express.Router();
 api.use(auth.requireSession);
-api.use(express.json({ limit: '6mb' }));
+api.use(express.json({ limit: '15mb' }));
 // Cross-site requests can't add this header, so it blocks CSRF on top of SameSite cookies.
 api.use((req, res, next) => (req.method === 'GET' || req.get('X-Tracker') === '1') ? next() : res.status(403).json({ error: 'missing header' }));
 
@@ -124,6 +124,22 @@ api.post('/upload', (req, res) => {
     const file = `${L.newId('img')}.${ext}`;
     fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
     res.json({ file });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+const ALLOWED_DOC_EXT = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'zip']);
+api.post('/upload-file', (req, res) => {
+  try {
+    const dataUrl = String(req.body?.dataUrl || '');
+    const origName = String(req.body?.name || 'file').replace(/[\\/\r\n]/g, '').slice(0, 180) || 'file';
+    const ext = (origName.includes('.') ? origName.split('.').pop() : '').toLowerCase();
+    if (!ALLOWED_DOC_EXT.has(ext)) return res.status(400).json({ error: 'รองรับไฟล์ PDF, Word, Excel, PowerPoint, TXT, CSV, ZIP' });
+    const comma = dataUrl.indexOf(';base64,');
+    if (!dataUrl.startsWith('data:') || comma < 0) return res.status(400).json({ error: 'ข้อมูลไฟล์ไม่ถูกต้อง' });
+    const buf = Buffer.from(dataUrl.slice(comma + 8), 'base64');
+    if (!buf.length || buf.length > 10 * 1024 * 1024) return res.status(400).json({ error: 'ไฟล์ใหญ่เกิน 10 MB' });
+    const file = `${L.newId('doc')}.${ext}`;
+    fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
+    res.json({ file, name: origName });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 api.get('/uploads/:file', (req, res) => {

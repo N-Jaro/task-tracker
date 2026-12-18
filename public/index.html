@@ -265,6 +265,12 @@ dialog form{padding:18px;display:grid;gap:12px}
 .thumb button{position:absolute;top:3px;right:3px;width:22px;height:22px;min-height:22px;padding:0;border-radius:50%;background:rgba(0,0,0,.68);color:#fff;border:0;font-size:12px;line-height:1}
 .thumb-add{width:78px;height:78px;border-radius:10px;border:1.5px dashed var(--line);background:var(--surf2);color:var(--mute);flex-direction:column;gap:2px;font-size:11.5px;padding:4px}
 .thumb-add:hover{border-color:var(--acc);color:var(--acc)}
+.flist{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:4px}
+.fchip{display:inline-flex;align-items:center;gap:6px;padding:5px 8px 5px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surf2);font-size:12.5px;max-width:100%}
+.fchip a{color:var(--ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.fchip a:hover{color:var(--acc);text-decoration:underline}
+.fchip button{min-height:20px;width:20px;padding:0;border:0;background:transparent;color:var(--mute);font-size:14px;border-radius:50%}
+.fchip button:hover{background:var(--danger-soft);color:var(--danger)}
 #lightbox{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:12px}
 #lightbox.open{display:flex}
 #lightbox img{max-width:100%;max-height:82dvh;border-radius:10px;object-fit:contain;box-shadow:0 12px 40px rgba(0,0,0,.5)}
@@ -472,7 +478,7 @@ dialog form{padding:18px;display:grid;gap:12px}
     <button type="button" data-val="done">เสร็จแล้ว</button>
    </div>
    <button type="button" class="gcal-btn" id="tvGcal" hidden>📅 เพิ่มลง Google Calendar ↗</button>
-   <div class="tv-sec">รูปภาพ / หลักฐาน</div>
+   <div class="tv-sec">รูปภาพและไฟล์หลักฐาน</div>
    <div class="thumbs" id="tvImgs"></div>
    <div class="tv-sec">อัปเดตและบันทึก</div>
    <div class="tv-log" id="tvNotes"></div>
@@ -523,7 +529,7 @@ dialog form{padding:18px;display:grid;gap:12px}
     </div>
    </div>
    <div class="f"><label for="t_notes">บันทึก/รายละเอียดทั้งหมด</label><textarea id="t_notes" placeholder="บันทึกความคืบหน้า ลิงก์ หรือรายละเอียดงาน"></textarea></div>
-   <div class="f"><label>รูปภาพ / หลักฐาน</label><div class="thumbs" id="tImgs"></div></div>
+   <div class="f"><label>รูปภาพและไฟล์หลักฐาน</label><div class="thumbs" id="tImgs"></div></div>
    <details class="fold" id="meetFold">
     <summary>📅 กำหนดส่ง / เวลานัดประชุม (ไม่บังคับ)</summary>
     <div class="fold-body">
@@ -571,7 +577,7 @@ dialog form{padding:18px;display:grid;gap:12px}
    <div class="tmeta" id="pvMeta"></div>
    <div class="prog" id="pvProg"><i style="width:0%"></i></div>
    <div class="tv-entry" id="pvDesc" hidden style="white-space:pre-line"></div>
-   <div class="tv-sec">รูปภาพโครงการ</div>
+   <div class="tv-sec">รูปภาพและไฟล์โครงการ</div>
    <div class="thumbs" id="pvImgs"></div>
    <div id="pvSumWrap" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
@@ -605,7 +611,7 @@ dialog form{padding:18px;display:grid;gap:12px}
     <div class="f"><label for="p_kind">ประเภท</label><select id="p_kind"><option value="work">งาน</option><option value="personal">ส่วนตัว</option></select></div>
    </div>
    <div class="f"><label for="p_desc">รายละเอียดและความคืบหน้า</label><textarea id="p_desc"></textarea></div>
-   <div class="f"><label>รูปภาพโครงการ</label><div class="thumbs" id="pImgs"></div></div>
+   <div class="f"><label>รูปภาพและไฟล์โครงการ</label><div class="thumbs" id="pImgs"></div></div>
    <div class="f" id="pSumWrap">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
      <label for="p_summary">สรุปผลงานโครงการ (สำหรับประเมิน E-Office)</label>
@@ -652,7 +658,7 @@ dialog form{padding:18px;display:grid;gap:12px}
 </dialog>
 
 <div id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo" type="button">เลิกทำ</button></div>
-<input type="file" id="imgPicker" accept="image/*" multiple hidden>
+<input type="file" id="imgPicker" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" multiple hidden>
 <div id="lightbox" role="dialog" aria-label="ดูรูปภาพ">
  <img id="lbImg" alt="">
  <div class="lb-bar"><a id="lbDl" download>ดาวน์โหลด</a><button type="button" id="lbClose">ปิด</button></div>
@@ -786,11 +792,15 @@ function startDb(){load();loadCal();setInterval(poll,10000);document.addEventLis
 
 /* ---------- helpers ---------- */
 const proj=id=>projects.find(p=>p.id===id);
-const evalMissing=t=>{const m=[];if(!t.page)m.push('หน้า E-Office');else if(PAGE[t.page]?.c.length&&!t.cat)m.push('ประเภท');if(!t.date)m.push('วันที่');if(t.share===''||t.share==null)m.push('สัดส่วน');if(!t.ev&&!(t.images&&t.images.length))m.push('หลักฐาน');return m};
+const evalMissing=t=>{const m=[];if(!t.page)m.push('หน้า E-Office');else if(PAGE[t.page]?.c.length&&!t.cat)m.push('ประเภท');if(!t.date)m.push('วันที่');if(t.share===''||t.share==null)m.push('สัดส่วน');if(!t.ev&&!(t.images&&t.images.length)&&!(t.files&&t.files.length))m.push('หลักฐาน');return m};
 
-function renderThumbs(el,col,id,imgs){
+function renderThumbs(el,col,id,imgs,files){
  const list=(imgs||[]).map(f=>`<div class="thumb"><img src="/api/uploads/${encodeURIComponent(f)}" loading="lazy" data-zoom="${esc(f)}" alt=""><button type="button" data-del-img="${esc(col)}:${esc(id)}:${esc(f)}" aria-label="ลบรูป">×</button></div>`).join('');
- el.innerHTML=list+`<button type="button" class="thumb-add" data-add-img="${esc(col)}:${esc(id)}"><span style="font-size:18px">📷</span><span>เพิ่มรูป</span></button>`;
+ const fl=(files||[]).length?`<div class="flist">`+(files||[]).map(f=>`<span class="fchip"><span>📄</span><a href="/api/uploads/${encodeURIComponent(f.file)}" target="_blank" rel="noopener" title="${esc(f.name)}">${esc(f.name)}</a><button type="button" data-del-file="${esc(col)}:${esc(id)}:${esc(f.file)}" aria-label="ลบไฟล์">×</button></span>`).join('')+`</div>`:'';
+ el.innerHTML=list+`<button type="button" class="thumb-add" data-add-img="${esc(col)}:${esc(id)}"><span style="font-size:18px">📎</span><span>แนบไฟล์/รูป</span></button>`+fl;
+}
+function readDataUrl(file){
+ return new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=()=>reject(new Error('อ่านไฟล์ไม่ได้'));fr.readAsDataURL(file)});
 }
 
 function compressImage(file){
@@ -855,6 +865,7 @@ function taskItemHtml(t,showProj=true){
     ${t.start?`<span class="pill">🕒 ${esc(t.start)}${t.end?'–'+esc(t.end):''}</span>`:''}
     ${t.loc&&/^https?:\/\//i.test(t.loc)?`<a class="pill link" href="${esc(t.loc)}" target="_blank" rel="noopener" style="text-decoration:none" onclick="event.stopPropagation()">เข้าร่วม ↗</a>`:t.loc?`<span class="pill">📍 ${esc(t.loc)}</span>`:''}
     ${t.images?.length?`<span class="pill">📷 ${t.images.length}</span>`:''}
+    ${t.files?.length?`<span class="pill">📎 ${t.files.length}</span>`:''}
     ${t.eval?`<span class="pill ${t.entered?'ok':'acc'}">E-Office${t.entered?' ✓':''}</span>`:''}
    </div>
   </div>
@@ -1092,7 +1103,7 @@ function renderTaskDetail(t){
  ].filter(Boolean).join('');
  setSeg('tvStatusSeg',t.status||'todo');
  $('tvGcal').hidden=!(t.due||t.start);
- renderThumbs($('tvImgs'),'tasks',t.id,t.images);
+ renderThumbs($('tvImgs'),'tasks',t.id,t.images,t.files);
  const entries=[];
  for(const raw of (t.notes||'').split(/\r?\n/)){
   const m=raw.trim().match(/^\[(\d{4}-\d{2}-\d{2})\]\s*(.*)$/);
@@ -1123,7 +1134,7 @@ function populateTaskForm(t,isNew){
  $('meetFold').open=!!(t.due||t.start||t.end||t.loc);
  $('t_eval').checked=!!t.eval;fillPage($('t_page'),t.page);fillCat($('t_cat'),t.page,t.cat);
  $('t_date').value=t.date||'';$('t_share').value=t.share??'';$('t_ev').value=t.ev||'';$('t_entered').checked=!!t.entered;
- renderThumbs($('tImgs'),'tasks',t.id,t.images);
+ renderThumbs($('tImgs'),'tasks',t.id,t.images,t.files);
  $('evalBox').hidden=!t.eval;$('tDel').hidden=isNew;
 }
 
@@ -1237,7 +1248,7 @@ function renderProjDetail(p){
  ].filter(Boolean).join('');
  $('pvProg').innerHTML=`<i style="width:${pc}%"></i>`;
  $('pvDesc').hidden=!p.desc;$('pvDesc').textContent=p.desc||'';
- renderThumbs($('pvImgs'),'projects',p.id,p.images);
+ renderThumbs($('pvImgs'),'projects',p.id,p.images,p.files);
  $('pvSumWrap').hidden=!p.summary;$('pvSum').textContent=p.summary||'';
  $('pCloseProj').hidden=p.status==='done';
  $('pReopenProj').hidden=p.status!=='done';
@@ -1249,7 +1260,7 @@ function populateProjForm(p,isNew){
  $('dProjH').textContent=isNew?'โครงการใหม่':'แก้ไขโครงการ';
  $('pToView').hidden=isNew;
  $('p_name').value=p.name||'';$('p_status').value=p.status||'active';$('p_kind').value=p.kind||'work';$('p_desc').value=p.desc||'';$('p_summary').value=p.summary||'';
- renderThumbs($('pImgs'),'projects',p.id,p.images);
+ renderThumbs($('pImgs'),'projects',p.id,p.images,p.files);
  fillPage($('p_page'),p.page);fillCat($('p_cat'),p.page,p.cat);
  $('pDel').hidden=isNew;
  $('pSumWrap').hidden=isNew&&!p.summary;
@@ -1430,9 +1441,22 @@ document.addEventListener('click',async e=>{
   if(isT&&S.editTask?.id===id)S.editTask={...S.editTask,images:nextImgs};
   if(!isT&&S.editProj?.id===id)S.editProj={...S.editProj,images:nextImgs};
   if((isT&&tasks.some(x=>x.id===id))||(!isT&&proj(id)))put(col,{...cur,images:nextImgs});
-  else renderThumbs($(isT?'tImgs':'pImgs'),col,id,nextImgs);
+  else renderThumbs($(isT?'tImgs':'pImgs'),col,id,nextImgs,cur.files);
   call('DELETE','/api/uploads/'+encodeURIComponent(file)).catch(()=>{});
   toast('ลบรูปภาพแล้ว');return;
+ }
+ if(el=g('[data-del-file]')){
+  const [col,id,file]=el.dataset.delFile.split(':');
+  const isT=col==='tasks';
+  const cur=isT?(tasks.find(x=>x.id===id)||S.editTask):(proj(id)||S.editProj);
+  if(!cur)return;
+  const nextFiles=(cur.files||[]).filter(x=>x.file!==file);
+  if(isT&&S.editTask?.id===id)S.editTask={...S.editTask,files:nextFiles};
+  if(!isT&&S.editProj?.id===id)S.editProj={...S.editProj,files:nextFiles};
+  if((isT&&tasks.some(x=>x.id===id))||(!isT&&proj(id)))put(col,{...cur,files:nextFiles});
+  else renderThumbs($(isT?'tImgs':'pImgs'),col,id,cur.images,nextFiles);
+  call('DELETE','/api/uploads/'+encodeURIComponent(file)).catch(()=>{});
+  toast('ลบไฟล์แล้ว');return;
  }
  if(el=g('[data-del-push]')){try{await call('DELETE','/api/push/subscribe',{endpoint:el.dataset.delPush});el.closest('.trow').remove();toast('ยกเลิกการแจ้งเตือนเครื่องนี้แล้ว')}catch(_){el.textContent='ไม่สำเร็จ'}return}
 });
@@ -1443,26 +1467,34 @@ $('imgPicker').addEventListener('change',async e=>{
  const files=[...(e.target.files||[])],tgt=S.uploadTarget;
  if(!files.length||!tgt)return;
  const {col,id}=tgt,isT=col==='tasks';
- toast(`กำลังอัปโหลด ${files.length} รูป…`);
- const uploaded=[];
+ toast(`กำลังอัปโหลด ${files.length} ไฟล์…`);
+ const upImgs=[],upFiles=[];
  for(const f of files){
   try{
-   const dataUrl=await compressImage(f);
-   const r=await call('POST','/api/upload',{dataUrl,name:f.name});
-   if(r.file)uploaded.push(r.file);
+   if(/^image\//i.test(f.type)){
+    const dataUrl=await compressImage(f);
+    const r=await call('POST','/api/upload',{dataUrl,name:f.name});
+    if(r.file)upImgs.push(r.file);
+   }else{
+    if(f.size>10*1024*1024)throw new Error('ไฟล์ใหญ่เกิน 10 MB');
+    const dataUrl=await readDataUrl(f);
+    const r=await call('POST','/api/upload-file',{dataUrl,name:f.name});
+    if(r.file)upFiles.push({file:r.file,name:r.name});
+   }
   }catch(err){toast('อัปโหลดไม่สำเร็จ: '+err.message)}
  }
- if(!uploaded.length)return;
+ if(!upImgs.length&&!upFiles.length)return;
  const cur=isT?(tasks.find(x=>x.id===id)||S.editTask):(proj(id)||S.editProj);
  if(!cur)return;
- const nextImgs=[...(cur.images||[]),...uploaded].slice(0,20);
- if(isT&&S.editTask?.id===id)S.editTask={...S.editTask,images:nextImgs};
- if(!isT&&S.editProj?.id===id)S.editProj={...S.editProj,images:nextImgs};
- if((isT&&tasks.some(x=>x.id===id))||(!isT&&proj(id)))put(col,{...cur,images:nextImgs});
- else renderThumbs($(isT?'tImgs':'pImgs'),col,id,nextImgs);
- if(S.drawer==='task'&&S.taskMode==='edit')renderThumbs($('tImgs'),'tasks',id,nextImgs);
- if(S.drawer==='proj'&&S.projMode==='edit')renderThumbs($('pImgs'),'projects',id,nextImgs);
- toast(`อัปโหลดแล้ว ${uploaded.length} รูป`);
+ const nextImgs=[...(cur.images||[]),...upImgs].slice(0,20);
+ const nextFiles=[...(cur.files||[]),...upFiles].slice(0,20);
+ if(isT&&S.editTask?.id===id)S.editTask={...S.editTask,images:nextImgs,files:nextFiles};
+ if(!isT&&S.editProj?.id===id)S.editProj={...S.editProj,images:nextImgs,files:nextFiles};
+ if((isT&&tasks.some(x=>x.id===id))||(!isT&&proj(id)))put(col,{...cur,images:nextImgs,files:nextFiles});
+ else renderThumbs($(isT?'tImgs':'pImgs'),col,id,nextImgs,nextFiles);
+ if(S.drawer==='task'&&S.taskMode==='edit')renderThumbs($('tImgs'),'tasks',id,nextImgs,nextFiles);
+ if(S.drawer==='proj'&&S.projMode==='edit')renderThumbs($('pImgs'),'projects',id,nextImgs,nextFiles);
+ toast(`อัปโหลดแล้ว ${upImgs.length+upFiles.length} รายการ`);
 });
 
 document.addEventListener('submit',e=>{

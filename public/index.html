@@ -376,6 +376,7 @@ dialog form{padding:18px;display:grid;gap:12px}
     <option value="all">งานทั้งหมด</option>
     <option value="done">เสร็จแล้ว</option>
     <option value="eval">เฉพาะงาน E-Office</option>
+    <option value="archived">งานที่เก็บถาวร (Archive)</option>
    </select>
    <select id="tSort" aria-label="เรียงลำดับ">
     <option value="oldest">ค้างนานสุดก่อน</option>
@@ -540,8 +541,19 @@ dialog form{padding:18px;display:grid;gap:12px}
     <div class="f"><label for="p_kind">ประเภท</label><select id="p_kind"><option value="work">งาน</option><option value="personal">ส่วนตัว</option></select></div>
    </div>
    <div class="f"><label for="p_desc">รายละเอียดและความคืบหน้า</label><textarea id="p_desc"></textarea></div>
+   <div class="f" id="pSumWrap">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+     <label for="p_summary">สรุปผลงานโครงการ (สำหรับประเมิน E-Office)</label>
+     <button type="button" id="pCopySum" style="min-height:26px;padding:0 8px;font-size:12px">คัดลอกสรุป</button>
+    </div>
+    <textarea id="p_summary" placeholder="จะสร้างให้อัตโนมัติเมื่อกดปิดโครงการ หรือแก้ไขเพิ่มเติมได้เอง"></textarea>
+   </div>
    <div class="f"><label for="p_page">หน้า E-Office เริ่มต้นของโครงการ (ไม่บังคับ)</label><select id="p_page"></select></div>
    <div class="f"><label for="p_cat">ประเภทเริ่มต้น (ไม่บังคับ)</label><select id="p_cat"></select></div>
+   <div id="pCloseBar" style="display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" id="pCloseProj" class="gcal-btn">✓ ปิดโครงการและเก็บงานทั้งหมดเข้าคลัง</button>
+    <button type="button" id="pReopenProj" class="gcal-btn" hidden>↺ เปิดโครงการอีกครั้ง (นำงานออกจากคลัง)</button>
+   </div>
    <div id="ptWrap">
     <div class="sec" style="margin-top:4px"><h2>งานในโครงการ</h2><span id="ptCnt">0</span></div>
     <div class="pt-add"><input id="pQuickTask" placeholder="+ เพิ่มงานเข้าโครงการนี้แล้วกดเพิ่ม…"><button type="button" id="pAddTask">เพิ่ม</button></div>
@@ -717,7 +729,7 @@ const evalMissing=t=>{const m=[];if(!t.page)m.push('หน้า E-Office');else
 const eoState=t=>t.entered?'entered':evalMissing(t).length?'info':'ready';
 
 function stats(){
- const open=tasks.filter(t=>t.status!=='done');
+ const open=tasks.filter(t=>t.status!=='done'&&!t.archived);
  const doing=open.filter(t=>t.status==='doing').length;
  const stale=open.filter(t=>ageDays(t.created)>=7).length;
  const r=roundOf(today());
@@ -813,6 +825,8 @@ function renderTasks(){
  fillProjectSelects();
  const q=$('tSearch').value.toLowerCase(),sh=$('tShow').value,pf=$('tProject').value,so=$('tSort').value;
  const ts=tasks.filter(t=>{
+  if(sh==='archived')return !!t.archived&&(!pf||(pf==='-'?!t.project:t.project===pf))&&(!q||(t.title+' '+(t.notes||'')+' '+(proj(t.project)?.name||'')).toLowerCase().includes(q));
+  if(t.archived)return false;
   if(pf&&(pf==='-'?t.project:t.project!==pf))return false;
   if(q&&!(t.title+' '+(t.notes||'')+' '+(proj(t.project)?.name||'')).toLowerCase().includes(q))return false;
   if(sh==='open')return t.status!=='done';
@@ -856,7 +870,7 @@ function renderProjects(){
   const oldest=open.length?Math.max(...open.map(t=>ageDays(t.created))):null;
   const pg=PAGE[p.page];
   return `<article class="card">
-   <div class="tmeta"><span class="pill ${p.status==='active'?'acc':p.status==='done'?'ok':''}">${PST[p.status]||''}</span><span class="pill">${p.kind==='personal'?'ส่วนตัว':'งาน'}</span>${pg?`<span class="pill">${esc(pg.area.n)}</span>`:''}</div>
+   <div class="tmeta"><span class="pill ${p.status==='active'?'acc':p.status==='done'?'ok':''}">${PST[p.status]||''}</span>${p.status==='done'&&p.closedAt?`<span class="pill">ปิดเมื่อ ${esc(thDate(p.closedAt))}</span>`:''}<span class="pill">${p.kind==='personal'?'ส่วนตัว':'งาน'}</span>${pg?`<span class="pill">${esc(pg.area.n)}</span>`:''}</div>
    <h3 tabindex="0" role="button" data-p="${esc(p.id)}">${esc(p.name)}</h3>
    ${p.desc?`<div class="card-desc">${esc(p.desc)}</div>`:''}
    <div class="prog" aria-label="เสร็จ ${pc}%"><i style="width:${pc}%"></i></div>
@@ -879,7 +893,9 @@ function renderEo(){
  const r=+sel.value;$('roundSpan').textContent=`14 พ.ย. ${r-1} – 13 พ.ย. ${r}`;
  const ev=tasks.filter(t=>t.eval&&roundOf(t.date||t.due)===r);
  const unassigned=ev.filter(t=>!PAGE[t.page]);
- $('eoList').innerHTML=AREAS.map(a=>{
+ const closedProjs=projects.filter(p=>p.status==='done'&&p.kind!=='personal'&&(!p.closedAt||roundOf(p.closedAt)===r));
+ const closedHtml=closedProjs.length?`<section class="area"><div class="ahead"><h2>โครงการที่ปิดแล้วในรอบ ${r}</h2><span style="color:var(--mute);font-size:13px">${closedProjs.length} โครงการ (สรุปสำหรับ E-Office)</span></div>`+closedProjs.map(p=>`<div class="eo"><div><b class="ttitle" data-p="${esc(p.id)}" tabindex="0" role="button" style="cursor:pointer">${esc(p.name)}</b><small>${p.closedAt?'ปิดเมื่อ '+esc(thDate(p.closedAt))+' · ':''}${PAGE[p.page]?esc(PAGE[p.page].n):'ยังไม่ระบุหน้า E-Office'}</small>${p.summary?`<div class="tv-entry" style="margin-top:6px;white-space:pre-line">${esc(p.summary)}</div>`:''}</div><div class="acts"><button type="button" data-copy-proj="${esc(p.id)}">คัดลอกสรุป</button></div></div>`).join('')+'</section>':'';
+ $('eoList').innerHTML=closedHtml+AREAS.map(a=>{
   const items=ev.filter(t=>PAGE[t.page]?.area.id===a.id),todo=items.filter(t=>!t.entered).length;
   const body=a.pages.map(pg=>{
    const its=items.filter(t=>t.page===pg.id);if(!its.length)return'';
@@ -1095,19 +1111,47 @@ function openProj(id){
  const p=id?proj(id):{id:pid(),name:'',status:'active',kind:'work',created:Date.now()};
  if(!p)return;S.editProj={...p,_new:!id};
  $('dProjH').textContent=id?'แก้ไขโครงการ':'โครงการใหม่';
- $('p_name').value=p.name||'';$('p_status').value=p.status||'active';$('p_kind').value=p.kind||'work';$('p_desc').value=p.desc||'';
+ $('p_name').value=p.name||'';$('p_status').value=p.status||'active';$('p_kind').value=p.kind||'work';$('p_desc').value=p.desc||'';$('p_summary').value=p.summary||'';
  fillPage($('p_page'),p.page);fillCat($('p_cat'),p.page,p.cat);
  $('pDel').hidden=!id;$('ptWrap').hidden=!id;$('pQuickTask').value='';
+ $('pSumWrap').hidden=!id&&!p.summary;
+ $('pCloseBar').hidden=!id;
+ $('pCloseProj').hidden=!id||p.status==='done';
+ $('pReopenProj').hidden=!id||p.status!=='done';
  openDrawer('proj');
  if(id)renderProjTasks();else $('p_name').focus();
 }
 $('p_page').addEventListener('change',e=>fillCat($('p_cat'),e.target.value,''));
 function readProj(){
  const p={...S.editProj};delete p._new;
- Object.assign(p,{name:$('p_name').value.trim(),status:$('p_status').value,kind:$('p_kind').value,desc:$('p_desc').value.trim(),page:$('p_page').value,cat:$('p_cat').value});
+ Object.assign(p,{name:$('p_name').value.trim(),status:$('p_status').value,kind:$('p_kind').value,desc:$('p_desc').value.trim(),summary:$('p_summary').value.trim(),page:$('p_page').value,cat:$('p_cat').value});
  return p;
 }
 $('fProj').addEventListener('submit',e=>{e.preventDefault();const p=readProj();if(!p.name)return;put('projects',p);closeDrawers()});
+$('pCopySum').onclick=async()=>{
+ const txt=$('p_summary').value.trim();if(!txt){toast('ยังไม่มีสรุปผลงาน');return}
+ try{await navigator.clipboard.writeText(txt);toast('คัดลอกสรุปผลงานแล้ว')}catch(_){toast('คัดลอกไม่สำเร็จ')}
+};
+$('pCloseProj').onclick=async()=>{
+ if(!S.editProj||S.editProj._new)return;
+ const id=S.editProj.id;
+ try{
+  const res=await call('POST','/api/projects/'+encodeURIComponent(id)+'/close',{summary:$('p_summary').value.trim()});
+  await load();
+  openProj(id);
+  toast(`ปิดโครงการแล้ว เก็บงาน ${res.archived_count} รายการเข้าคลัง`);
+ }catch(e){toast('ปิดโครงการไม่สำเร็จ: '+e.message)}
+};
+$('pReopenProj').onclick=async()=>{
+ if(!S.editProj||S.editProj._new)return;
+ const id=S.editProj.id;
+ try{
+  const res=await call('POST','/api/projects/'+encodeURIComponent(id)+'/reopen',{});
+  await load();
+  openProj(id);
+  toast(`เปิดโครงการอีกครั้งแล้ว (นำงานกลับ ${res.restored_count} รายการ)`);
+ }catch(e){toast('เปิดโครงการไม่สำเร็จ: '+e.message)}
+};
 function addProjQuickTask(){
  const title=$('pQuickTask').value.trim();if(!title||!S.editProj)return;
  const p=readProj();
@@ -1178,6 +1222,7 @@ document.addEventListener('click',async e=>{
  if(el=g('[data-addto]')){const p=proj(el.dataset.addto);openTask(null,{project:p.id,...(p.page?{eval:false,page:p.page,cat:p.cat}:{})});return}
  if(el=g('[data-ent]')){const t=tasks.find(x=>x.id===el.dataset.ent);if(t)put('tasks',{...t,entered:!t.entered});return}
  if(el=g('[data-copy]')){const t=tasks.find(x=>x.id===el.dataset.copy);if(!t)return;try{await navigator.clipboard.writeText(entryText(t));el.textContent='คัดลอกแล้ว'}catch(_){el.textContent='ไม่สำเร็จ'}setTimeout(()=>el.textContent='คัดลอก',1500);return}
+ if(el=g('[data-copy-proj]')){const p=proj(el.dataset.copyProj);if(!p)return;try{await navigator.clipboard.writeText(`${p.name}\n\n${p.summary||p.desc||''}`.trim());el.textContent='คัดลอกแล้ว'}catch(_){el.textContent='ไม่สำเร็จ'}setTimeout(()=>el.textContent='คัดลอกสรุป',1500);return}
  if(el=g('[data-cal-ref]')){loadCal(true);return}
  if(el=g('[data-cal-tog]')){cal.collapsed=!cal.collapsed;renderCal();return}
  if(el=g('[data-cal-add]')){

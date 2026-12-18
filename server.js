@@ -123,6 +123,14 @@ for (const c of ['projects', 'tasks']) {
   });
   api.delete(`/${c}/:id`, (req, res) => res.json({ deleted: store.remove(c, req.params.id) }));
 }
+api.post('/projects/:id/close', (req, res) => {
+  try { res.json(L.closeProject(store, req.params.id, { summary: req.body?.summary })); }
+  catch (e) { res.status(e instanceof L.InputError ? 400 : 500).json({ error: e.message }); }
+});
+api.post('/projects/:id/reopen', (req, res) => {
+  try { res.json(L.reopenProject(store, req.params.id)); }
+  catch (e) { res.status(e instanceof L.InputError ? 400 : 500).json({ error: e.message }); }
+});
 api.get('/export', (req, res) => {
   res.set('Content-Disposition', `attachment; filename="tracker-backup-${L.today()}.json"`);
   res.json({ exported: new Date().toISOString(), projects: store.all('projects'), tasks: store.all('tasks') });

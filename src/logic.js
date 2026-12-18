@@ -52,7 +52,7 @@ function cleanTask(input, prev = {}) {
   for (const k of ['start', 'end']) { t[k] = t[k] || ''; if (!isTime(t[k])) throw new InputError(k + ' must be HH:MM'); }
   t.loc = str(t.loc, 500, 'loc');
   t.notes = str(t.notes, 20000, 'notes');
-  t.eval = !!t.eval; t.entered = !!t.entered;
+  t.eval = !!t.eval; t.entered = !!t.entered; t.archived = !!t.archived;
   t.page = t.page || ''; if (t.page && !PAGE[t.page]) throw new InputError('unknown E-Office page: ' + t.page);
   t.cat = str(t.cat, 500, 'cat');
   if (t.cat && t.page && PAGE[t.page].c.length && !PAGE[t.page].c.includes(t.cat)) throw new InputError('cat must be one of the categories of page ' + t.page + ' (see eoffice_catalog)');
@@ -70,6 +70,8 @@ function cleanProject(input, prev = {}) {
   p.status = p.status || 'active'; if (!PROJECT_STATUS.includes(p.status)) throw new InputError('status must be active, planning, hold or done');
   p.kind = p.kind || 'work'; if (!['work', 'personal'].includes(p.kind)) throw new InputError('kind must be work or personal');
   p.desc = str(p.desc, 5000, 'desc');
+  p.summary = str(p.summary, 20000, 'summary');
+  p.closedAt = p.closedAt || ''; if (!isDate(p.closedAt)) throw new InputError('closedAt must be YYYY-MM-DD');
   p.page = p.page || ''; if (p.page && !PAGE[p.page]) throw new InputError('unknown E-Office page: ' + p.page);
   p.cat = str(p.cat, 500, 'cat');
   p.created = p.created || Date.now();
@@ -77,4 +79,56 @@ function cleanProject(input, prev = {}) {
   return p;
 }
 
-module.exports = { today, addDays, roundOf, evalMissing, eoState, cleanTask, cleanProject, newId, InputError, TASK_STATUS, PROJECT_STATUS };
+function buildProjectSummary(p, pts) {
+  const lines = [];
+  if (p.desc) lines.push(p.desc.trim());
+  lines.push(`สรุปงานที่ดำเนินการ (${pts.length} รายการ):`);
+  const sorted = pts.slice().sort((a, b) => (a.date || a.doneAt || '').localeCompare(b.date || b.doneAt || ''));
+  for (const t of sorted) {
+    const dt = t.date || t.doneAt || '';
+    const lastNote = (t.notes || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(-1)[0] || '';
+    const parts = [`- ${t.title}`];
+    if (dt) parts.push(`(${dt})`);
+    if (t.ev) parts.push(`[หลักฐาน: ${t.ev}]`);
+    if (lastNote && !t.title.includes(lastNote)) parts.push(`— ${lastNote.slice(0, 140)}`);
+    lines.push(parts.join(' '));
+  }
+  return lines.join('\n').slice(0, 20000);
+}
+
+function closeProject(store, projectId, { summary } = {}) {
+  const prev = store.get('projects', projectId);
+  if (!prev) throw new InputError('No project with id ' + projectId);
+  const pts = store.all('tasks').filter(t => t.project === projectId);
+  const td = today();
+  const archivedTasks = [];
+  for (const t of pts) {
+    const updated = store.put('tasks', {
+      id: t.id,
+      ...cleanTask({ ...t, status: 'done', doneAt: t.doneAt || td, archived: true }, t)
+    });
+    archivedTasks.push(updated);
+  }
+  const finalSummary = (summary && String(summary).trim()) ? String(summary).trim() : (prev.summary || buildProjectSummary(prev, archivedTasks));
+  const project = store.put('projects', {
+    id: projectId,
+    ...cleanProject({ ...prev, status: 'done', closedAt: prev.closedAt || td, summary: finalSummary }, prev)
+  });
+  return { project, archived_count: archivedTasks.length, tasks: archivedTasks };
+}
+
+function reopenProject(store, projectId) {
+  const prev = store.get('projects', projectId);
+  if (!prev) throw new InputError('No project with id ' + projectId);
+  const pts = store.all('tasks').filter(t => t.project === projectId && t.archived);
+  for (const t of pts) {
+    store.put('tasks', { id: t.id, ...cleanTask({ ...t, archived: false }, t) });
+  }
+  const project = store.put('projects', {
+    id: projectId,
+    ...cleanProject({ ...prev, status: 'active', closedAt: '' }, prev)
+  });
+  return { project, restored_count: pts.length };
+}
+
+module.exports = { today, addDays, roundOf, evalMissing, eoState, cleanTask, cleanProject, buildProjectSummary, closeProject, reopenProject, newId, InputError, TASK_STATUS, PROJECT_STATUS };

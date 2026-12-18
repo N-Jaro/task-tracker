@@ -114,9 +114,15 @@ api.get('/connections', (req, res) => res.json(oauth.listConnections()));
 api.delete('/connections/:id', (req, res) => res.json({ revoked: oauth.revokeClient(req.params.id) }));
 app.use('/api', api);
 
+/* ---------- Public PWA assets (must load without session for Home Screen install) ---------- */
+const pubDir = path.join(__dirname, 'public');
+for (const f of ['manifest.webmanifest', 'sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+  app.get('/' + f, (req, res) => res.sendFile(path.join(pubDir, f)));
+}
+
 /* ---------- Web page ---------- */
 const catalogJs = `window.AREAS=${JSON.stringify(AREAS).replace(/</g, '\\u003c')};window.EO_BASE=${JSON.stringify(BASE)};`;
 app.get('/catalog.js', auth.requireSession, (req, res) => res.type('application/javascript').send(catalogJs));
-app.use(auth.requireSession, express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: 0 }));
+app.use(auth.requireSession, express.static(pubDir, { index: 'index.html', maxAge: 0 }));
 
 app.listen(PORT, () => console.log(`ระบบติดตามงาน on :${PORT}  (public URL ${PUBLIC_URL}, data in ${store.DATA_DIR})`));

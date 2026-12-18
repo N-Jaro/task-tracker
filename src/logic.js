@@ -72,6 +72,7 @@ function cleanProject(input, prev = {}) {
   p.desc = str(p.desc, 5000, 'desc');
   p.summary = str(p.summary, 20000, 'summary');
   p.closedAt = p.closedAt || ''; if (!isDate(p.closedAt)) throw new InputError('closedAt must be YYYY-MM-DD');
+  p.entered = !!p.entered;
   p.page = p.page || ''; if (p.page && !PAGE[p.page]) throw new InputError('unknown E-Office page: ' + p.page);
   p.cat = str(p.cat, 500, 'cat');
   p.created = p.created || Date.now();

@@ -745,7 +745,8 @@ function stats(){
  const doing=open.filter(t=>t.status==='doing').length;
  const stale=open.filter(t=>ageDays(t.created)>=7).length;
  const r=roundOf(today());
- const eo=tasks.filter(t=>t.eval&&!t.entered&&roundOf(t.date||t.due)===r).length;
+ const eo=tasks.filter(t=>t.eval&&!t.entered&&roundOf(t.date||t.due)===r).length
+  +projects.filter(p=>p.status==='done'&&p.kind!=='personal'&&p.page&&!p.entered&&p.closedAt&&roundOf(p.closedAt)===r).length;
  const activeP=projects.filter(p=>p.status==='active'||p.status==='planning').length;
  $('kDoing').textContent=doing;
  $('kOpen').textContent=open.length;
@@ -916,27 +917,44 @@ function entryText(t){
 }
 function renderEo(){
  const sel=$('round'),r0=roundOf(today());
- const rs=new Set([r0,r0-1]);tasks.forEach(t=>{const r=roundOf(t.date||t.due);if(t.eval&&r)rs.add(r)});
+ const rs=new Set([r0,r0-1]);
+ tasks.forEach(t=>{const r=roundOf(t.date||t.due);if(t.eval&&r)rs.add(r)});
+ projects.forEach(p=>{const r=roundOf(p.closedAt);if(p.status==='done'&&p.kind!=='personal'&&r)rs.add(r)});
  const cur=+sel.value||r0;sel.innerHTML=[...rs].sort((a,b)=>b-a).map(r=>`<option value="${r}">${r}</option>`).join('');sel.value=cur;
  const r=+sel.value;$('roundSpan').textContent=`14 พ.ย. ${r-1} – 13 พ.ย. ${r}`;
  const ev=tasks.filter(t=>t.eval&&roundOf(t.date||t.due)===r);
- const unassigned=ev.filter(t=>!PAGE[t.page]);
- const closedProjs=projects.filter(p=>p.status==='done'&&p.kind!=='personal'&&(!p.closedAt||roundOf(p.closedAt)===r));
- const closedHtml=closedProjs.length?`<section class="area"><div class="ahead"><h2>โครงการที่ปิดแล้วในรอบ ${r}</h2><span style="color:var(--mute);font-size:13px">${closedProjs.length} โครงการ (สรุปสำหรับ E-Office)</span></div>`+closedProjs.map(p=>`<div class="eo"><div><b class="ttitle" data-p="${esc(p.id)}" tabindex="0" role="button" style="cursor:pointer">${esc(p.name)}</b><small>${p.closedAt?'ปิดเมื่อ '+esc(thDate(p.closedAt))+' · ':''}${PAGE[p.page]?esc(PAGE[p.page].n):'ยังไม่ระบุหน้า E-Office'}</small>${p.summary?`<div class="tv-entry" style="margin-top:6px;white-space:pre-line">${esc(p.summary)}</div>`:''}</div><div class="acts"><button type="button" data-copy-proj="${esc(p.id)}">คัดลอกสรุป</button></div></div>`).join('')+'</section>':'';
- $('eoList').innerHTML=closedHtml+AREAS.map(a=>{
-  const items=ev.filter(t=>PAGE[t.page]?.area.id===a.id),todo=items.filter(t=>!t.entered).length;
+ const closedProjs=projects.filter(p=>p.status==='done'&&p.kind!=='personal'&&p.closedAt&&roundOf(p.closedAt)===r);
+ const unassignedTasks=ev.filter(t=>!PAGE[t.page]);
+ const unassignedProjs=closedProjs.filter(p=>!PAGE[p.page]);
+ $('eoList').innerHTML=AREAS.map(a=>{
+  const tItems=ev.filter(t=>PAGE[t.page]?.area.id===a.id);
+  const pItems=closedProjs.filter(p=>PAGE[p.page]?.area.id===a.id);
+  const total=tItems.length+pItems.length;
+  const todo=tItems.filter(t=>!t.entered).length+pItems.filter(p=>!p.entered).length;
   const body=a.pages.map(pg=>{
-   const its=items.filter(t=>t.page===pg.id);if(!its.length)return'';
-   return `<div class="page">${esc(pg.n)} <a href="${BASE+pg.u}" target="_blank" rel="noopener">เปิดใน E-Office ↗</a></div>`+its.sort((x,y)=>(x.date||'')<(y.date||'')?-1:1).map(t=>{
+   const pits=pItems.filter(p=>p.page===pg.id);
+   const tits=tItems.filter(t=>t.page===pg.id);
+   if(!pits.length&&!tits.length)return'';
+   const pHtml=pits.map(p=>{
+    const st=p.entered?'entered':'ready';
+    return `<div class="eo"><div><span class="pill acc" style="margin-right:6px">โครงการ</span><b class="ttitle" data-p="${esc(p.id)}" tabindex="0" role="button" style="cursor:pointer">${esc(p.name)}</b>
+     <small>${p.cat?esc(p.cat)+' · ':''}ปิดเมื่อ ${esc(thDate(p.closedAt))}</small>
+     ${p.summary?`<div class="tv-entry" style="margin-top:6px;white-space:pre-line">${esc(p.summary)}</div>`:''}</div>
+     <div class="acts"><span class="pill ${st==='entered'?'ok':''}">${st==='entered'?'บันทึกแล้ว':'พร้อมบันทึก'}</span><button type="button" data-copy-proj="${esc(p.id)}">คัดลอก</button><button type="button" data-ent-proj="${esc(p.id)}">${p.entered?'ยกเลิกบันทึก':'บันทึกแล้ว'}</button></div></div>`;
+   }).join('');
+   const tHtml=tits.sort((x,y)=>(x.date||'')<(y.date||'')?-1:1).map(t=>{
     const s=eoState(t),m=evalMissing(t);
     return `<div class="eo"><div><b class="ttitle" data-t="${esc(t.id)}" tabindex="0" role="button" style="cursor:pointer">${esc(t.title)}</b>
      <small>${t.cat?esc(t.cat)+' · ':''}${t.date?thDate(t.date):''}${t.share!==''&&t.share!=null?' · สัดส่วน '+esc(t.share):''}${t.ev?' · '+esc(t.ev):''}</small>
      ${m.length&&!t.entered?`<div class="miss">ขาด: ${m.join(', ')}</div>`:''}</div>
      <div class="acts"><span class="pill ${s==='entered'?'ok':s==='info'?'warn':''}">${s==='entered'?'บันทึกแล้ว':s==='info'?'ข้อมูลไม่ครบ':'พร้อมบันทึก'}</span><button type="button" data-copy="${esc(t.id)}">คัดลอก</button><button type="button" data-ent="${esc(t.id)}">${t.entered?'ยกเลิกบันทึก':'บันทึกแล้ว'}</button></div></div>`;
    }).join('');
+   return `<div class="page">${esc(pg.n)} <a href="${BASE+pg.u}" target="_blank" rel="noopener">เปิดใน E-Office ↗</a></div>`+pHtml+tHtml;
   }).join('');
-  return `<section class="area ${items.length?'':'gap'}"><div class="ahead"><h2>${esc(a.n)}</h2><span style="color:var(--mute);font-size:13px">${esc(a.th)} · น้ำหนัก ${a.w}/40 · ${items.length} รายการ${todo?` (รอบันทึก ${todo})`:''}</span></div>${items.length?body:`<div class="empty" style="margin-top:8px">ยังไม่มีงานในด้านนี้สำหรับรอบ ${r}</div>`}</section>`;
- }).join('')+(unassigned.length?`<section class="area gap"><div class="ahead"><h2>ยังไม่ได้ระบุหน้า E-Office</h2></div><div class="list">${unassigned.map(t=>taskItemHtml(t)).join('')}</div></section>`:'');
+  return `<section class="area ${total?'':'gap'}"><div class="ahead"><h2>${esc(a.n)}</h2><span style="color:var(--mute);font-size:13px">${esc(a.th)} · น้ำหนัก ${a.w}/40 · ${total} รายการ${todo?` (รอบันทึก ${todo})`:''}</span></div>${total?body:`<div class="empty" style="margin-top:8px">ยังไม่มีงานในด้านนี้สำหรับรอบ ${r}</div>`}</section>`;
+ }).join('')+((unassignedProjs.length||unassignedTasks.length)?`<section class="area gap"><div class="ahead"><h2>ยังไม่ได้ระบุหน้า E-Office</h2></div>`+
+  unassignedProjs.map(p=>`<div class="eo"><div><span class="pill acc" style="margin-right:6px">โครงการ</span><b class="ttitle" data-p="${esc(p.id)}" tabindex="0" role="button" style="cursor:pointer">${esc(p.name)}</b><small>ปิดเมื่อ ${esc(thDate(p.closedAt))} · คลิกเพื่อระบุหน้า E-Office</small>${p.summary?`<div class="tv-entry" style="margin-top:6px;white-space:pre-line">${esc(p.summary)}</div>`:''}</div><div class="acts"><button type="button" data-p="${esc(p.id)}">ระบุหน้า</button><button type="button" data-copy-proj="${esc(p.id)}">คัดลอก</button></div></div>`).join('')+
+  (unassignedTasks.length?`<div class="list">${unassignedTasks.map(t=>taskItemHtml(t)).join('')}</div>`:'')+`</section>`:'');
 }
 
 /* ---------- routing & render ---------- */
@@ -1253,6 +1271,7 @@ document.addEventListener('click',async e=>{
  if(el=g('[data-p]')){openProj(el.dataset.p);return}
  if(el=g('[data-addto]')){const p=proj(el.dataset.addto);openTask(null,{project:p.id,...(p.page?{eval:false,page:p.page,cat:p.cat}:{})});return}
  if(el=g('[data-ent]')){const t=tasks.find(x=>x.id===el.dataset.ent);if(t)put('tasks',{...t,entered:!t.entered});return}
+ if(el=g('[data-ent-proj]')){const p=proj(el.dataset.entProj);if(p)put('projects',{...p,entered:!p.entered});return}
  if(el=g('[data-copy]')){const t=tasks.find(x=>x.id===el.dataset.copy);if(!t)return;try{await navigator.clipboard.writeText(entryText(t));el.textContent='คัดลอกแล้ว'}catch(_){el.textContent='ไม่สำเร็จ'}setTimeout(()=>el.textContent='คัดลอก',1500);return}
  if(el=g('[data-copy-proj]')){const p=proj(el.dataset.copyProj);if(!p)return;try{await navigator.clipboard.writeText(`${p.name}\n\n${p.summary||p.desc||''}`.trim());el.textContent='คัดลอกแล้ว'}catch(_){el.textContent='ไม่สำเร็จ'}setTimeout(()=>el.textContent='คัดลอกสรุป',1500);return}
  if(el=g('[data-cal-ref]')){loadCal(true);return}

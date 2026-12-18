@@ -62,11 +62,14 @@ function buildServer() {
   s.registerTool('summary', { title: 'Overview', description: 'Counts of open, overdue and due-this-week tasks, E-Office items waiting to be entered this round, and each active project\'s progress.', inputSchema: {}, annotations: RO },
     wrap(async () => {
       const td = L.today(), wk = L.addDays(td, 7), ts = store.all('tasks'), open = ts.filter(t => t.status !== 'done' && !t.archived), r = L.roundOf(td);
-      const projects = store.all('projects').filter(p => p.status === 'active' || p.status === 'planning').map(p => {
+      const allP = store.all('projects');
+      const projects = allP.filter(p => p.status === 'active' || p.status === 'planning').map(p => {
         const pt = ts.filter(t => t.project === p.id); return { id: p.id, name: p.name, status: p.status, done: pt.filter(t => t.status === 'done').length, total: pt.length };
       });
+      const eoTasks = ts.filter(t => t.eval && !t.entered && L.roundOf(t.date || t.due) === r).length;
+      const eoProjs = allP.filter(p => p.status === 'done' && p.kind !== 'personal' && p.page && !p.entered && L.roundOf(p.closedAt) === r).length;
       return ok({ today: td, current_round: r, open: open.length, overdue: open.filter(t => t.due && t.due < td).map(view), due_7_days: open.filter(t => t.due && t.due >= td && t.due <= wk).map(view),
-        eoffice_to_enter: ts.filter(t => t.eval && !t.entered && L.roundOf(t.date || t.due) === r).length, projects });
+        eoffice_to_enter: eoTasks + eoProjs, projects });
     }));
 
   s.registerTool('list_projects', { title: 'List projects', description: 'List projects with id, name, status, kind, description, default E-Office page/category and task counts.',
@@ -134,7 +137,8 @@ function buildServer() {
     desc: z.string().optional().describe('Description and current status'),
     summary: z.string().optional().describe('Completion summary of what was accomplished in this project (for E-Office evaluation)'),
     page: z.string().optional().describe('Default E-Office page id for its tasks'),
-    cat: z.string().optional().describe('Default E-Office category (exact Thai text)')
+    cat: z.string().optional().describe('Default E-Office category (exact Thai text)'),
+    entered: z.boolean().optional().describe('true once this closed project has been entered in E-Office')
   };
   s.registerTool('create_project', { title: 'Create a project', description: 'Add a project.', inputSchema: { name: z.string(), ...projFields }, annotations: { destructiveHint: false, openWorldHint: false } },
     wrap(async a => ok({ created: store.put('projects', { id: L.newId('p'), ...L.cleanProject(a) }) })));
@@ -181,15 +185,23 @@ function buildServer() {
     wrap(async ({ round }) => {
       const r = round || L.roundOf(L.today()), allTasks = store.all('tasks'), ev = allTasks.filter(t => t.eval && L.roundOf(t.date || t.due) === r);
       const closedProjects = store.all('projects')
-        .filter(p => p.status === 'done' && p.kind !== 'personal' && (!p.closedAt || L.roundOf(p.closedAt) === r))
+        .filter(p => p.status === 'done' && p.kind !== 'personal' && p.closedAt && L.roundOf(p.closedAt) === r)
         .map(p => {
           const pts = allTasks.filter(t => t.project === p.id);
-          return { id: p.id, name: p.name, closedAt: p.closedAt || '', page: p.page || '', page_name: PAGE[p.page]?.n || '', cat: p.cat || '', task_count: pts.length, summary: p.summary || L.buildProjectSummary(p, pts) };
+          return { kind: 'project', id: p.id, title: p.name, page: p.page || '', page_name: PAGE[p.page]?.n || '', cat: p.cat || '', date: p.closedAt, entered: !!p.entered, state: p.entered ? 'entered' : (p.page ? 'ready' : 'needs_info'), task_count: pts.length, summary: p.summary || L.buildProjectSummary(p, pts) };
         });
       return ok({ round: r, period: `14 พ.ย. ${r - 1} – 13 พ.ย. ${r}`,
-        closed_projects: closedProjects,
-        areas: AREAS.map(a => ({ area: a.id, name: a.th, items: ev.filter(t => PAGE[t.page]?.area === a.id).map(t => ({ id: t.id, title: t.title, archived: !!t.archived, page: t.page, page_name: PAGE[t.page].n, cat: t.cat, date: t.date, share: t.share, ev: t.ev, state: L.eoState(t), missing: t.entered ? [] : L.evalMissing(t) })) })),
-        not_assigned_to_page: ev.filter(t => !PAGE[t.page]).map(t => ({ id: t.id, title: t.title })) });
+        areas: AREAS.map(a => ({
+          area: a.id, name: a.th,
+          items: [
+            ...closedProjects.filter(p => PAGE[p.page]?.area === a.id),
+            ...ev.filter(t => PAGE[t.page]?.area === a.id).map(t => ({ kind: 'task', id: t.id, title: t.title, archived: !!t.archived, page: t.page, page_name: PAGE[t.page].n, cat: t.cat, date: t.date, share: t.share, ev: t.ev, state: L.eoState(t), missing: t.entered ? [] : L.evalMissing(t) }))
+          ]
+        })),
+        not_assigned_to_page: [
+          ...closedProjects.filter(p => !PAGE[p.page]).map(p => ({ kind: 'project', id: p.id, title: p.title, summary: p.summary })),
+          ...ev.filter(t => !PAGE[t.page]).map(t => ({ kind: 'task', id: t.id, title: t.title }))
+        ] });
     }));
 
   s.registerTool('upcoming_meetings', { title: 'Upcoming Google Calendar meetings', description: 'List upcoming meetings from the user\'s connected Google Calendar (.ics feed) for the next N days (default 14).',

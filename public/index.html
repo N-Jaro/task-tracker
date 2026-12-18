@@ -123,10 +123,13 @@ main.wrap{padding-top:18px;padding-bottom:84px}
 .list{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
 .titem{border-bottom:1px solid var(--line)}
 .titem:last-child{border-bottom:0}
-.trow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 12px;transition:background .1s}
+.trow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 12px 10px 10px;border-left:3px solid transparent;transition:background .1s,border-color .12s}
 .trow:hover{background:color-mix(in srgb,var(--surf2) 55%,transparent)}
+.trow.st-doing{border-left-color:var(--acc);background:color-mix(in srgb,var(--acc-soft) 42%,var(--surf))}
+.trow.st-done{border-left-color:var(--ok);opacity:.84}
 .trow.done .ttitle{text-decoration:line-through;color:var(--mute)}
 .chk{width:24px;height:24px;min-height:24px;margin-top:2px;padding:0;border-radius:7px;border:1.5px solid var(--line);background:var(--surf);font-size:13px;font-weight:700;color:transparent}
+.chk.doing{border-color:var(--acc);color:var(--acc)}
 .chk:hover{border-color:var(--ok);color:var(--ok);background:var(--ok-soft)}
 .chk.done{background:var(--ok);border-color:var(--ok);color:#fff}
 .tmain{cursor:pointer;display:flex;flex-direction:column;gap:4px}
@@ -768,8 +771,8 @@ function taskItemHtml(t,showProj=true){
  const p=proj(t.project),td=today(),late=t.status!=='done'&&t.due&&t.due<td;
  const st=t.status||'todo',last=lastNoteLine(t.notes);
  const isInline=S.inlineNoteId===t.id;
- return `<div class="titem"><div class="trow ${st==='done'?'done':''}">
-  <button type="button" class="chk ${st==='done'?'done':''}" data-done="${esc(t.id)}" title="${st==='done'?'เปิดงานอีกครั้ง':'ทำเครื่องหมายว่าเสร็จแล้ว'}" aria-label="ทำเครื่องหมายว่าเสร็จแล้ว">✓</button>
+ return `<div class="titem"><div class="trow st-${st} ${st==='done'?'done':''}">
+  <button type="button" class="chk ${st}" data-done="${esc(t.id)}" title="${st==='done'?'เปิดงานอีกครั้ง':'ทำเครื่องหมายว่าเสร็จแล้ว'}" aria-label="ทำเครื่องหมายว่าเสร็จแล้ว">${st==='doing'?'•':'✓'}</button>
   <div class="tmain" data-t="${esc(t.id)}" tabindex="0" role="button">
    <div class="ttitle">${esc(t.title)}</div>
    ${last?`<div class="tnote">${esc(last)}</div>`:''}

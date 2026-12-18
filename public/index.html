@@ -1006,23 +1006,32 @@ function renderEo(){
  const r=+sel.value;$('roundSpan').textContent=`14 พ.ย. ${r-1} – 13 พ.ย. ${r}`;
  const ev=tasks.filter(t=>t.eval&&roundOf(t.date||t.due)===r);
  const closedProjs=projects.filter(p=>p.status==='done'&&p.kind!=='personal'&&p.closedAt&&roundOf(p.closedAt)===r);
+ const activeProjs=r===r0?projects.filter(p=>(p.status==='active'||p.status==='planning')&&p.kind!=='personal'&&p.page&&PAGE[p.page]&&!ev.some(t=>t.project===p.id)):[];
  const unassignedTasks=ev.filter(t=>!PAGE[t.page]);
  const unassignedProjs=closedProjs.filter(p=>!PAGE[p.page]);
  $('eoList').innerHTML=AREAS.map(a=>{
   const tItems=ev.filter(t=>PAGE[t.page]?.area.id===a.id);
   const pItems=closedProjs.filter(p=>PAGE[p.page]?.area.id===a.id);
-  const total=tItems.length+pItems.length;
+  const aItems=activeProjs.filter(p=>PAGE[p.page]?.area.id===a.id);
+  const total=tItems.length+pItems.length+aItems.length;
   const todo=tItems.filter(t=>!t.entered).length+pItems.filter(p=>!p.entered).length;
   const body=a.pages.map(pg=>{
    const pits=pItems.filter(p=>p.page===pg.id);
+   const aits=aItems.filter(p=>p.page===pg.id);
    const tits=tItems.filter(t=>t.page===pg.id);
-   if(!pits.length&&!tits.length)return'';
+   if(!pits.length&&!aits.length&&!tits.length)return'';
    const pHtml=pits.map(p=>{
     const st=p.entered?'entered':'ready';
     return `<div class="eo"><div><span class="pill acc" style="margin-right:6px">โครงการ</span><b class="ttitle" data-p="${esc(p.id)}" tabindex="0" role="button" style="cursor:pointer">${esc(p.name)}</b>
      <small>${p.cat?esc(p.cat)+' · ':''}ปิดเมื่อ ${esc(thDate(p.closedAt))}</small>
      ${p.summary?`<div class="tv-entry" style="margin-top:6px;white-space:pre-line">${esc(p.summary)}</div>`:''}</div>
      <div class="acts"><span class="pill ${st==='entered'?'ok':''}">${st==='entered'?'บันทึกแล้ว':'พร้อมบันทึก'}</span><button type="button" data-copy-proj="${esc(p.id)}">คัดลอก</button><button type="button" data-ent-proj="${esc(p.id)}">${p.entered?'ยกเลิกบันทึก':'บันทึกแล้ว'}</button></div></div>`;
+   }).join('');
+   const aHtml=aits.map(p=>{
+    const pts=tasks.filter(t=>t.project===p.id),dn=pts.filter(t=>t.status==='done').length;
+    return `<div class="eo" style="opacity:.86"><div><span class="pill" style="margin-right:6px">กำลังทำ</span><b class="ttitle" data-p="${esc(p.id)}" tabindex="0" role="button" style="cursor:pointer">${esc(p.name)}</b>
+     <small>${p.cat?esc(p.cat)+' · ':''}${PST[p.status]||''} · เสร็จ ${dn}/${pts.length} งาน</small></div>
+     <div class="acts"><span class="pill warn">อยู่ระหว่างทำ</span><button type="button" data-p="${esc(p.id)}">ดูโครงการ</button></div></div>`;
    }).join('');
    const tHtml=tits.sort((x,y)=>(x.date||'')<(y.date||'')?-1:1).map(t=>{
     const s=eoState(t),m=evalMissing(t);
@@ -1031,7 +1040,7 @@ function renderEo(){
      ${m.length&&!t.entered?`<div class="miss">ขาด: ${m.join(', ')}</div>`:''}</div>
      <div class="acts"><span class="pill ${s==='entered'?'ok':s==='info'?'warn':''}">${s==='entered'?'บันทึกแล้ว':s==='info'?'ข้อมูลไม่ครบ':'พร้อมบันทึก'}</span><button type="button" data-copy="${esc(t.id)}">คัดลอก</button><button type="button" data-ent="${esc(t.id)}">${t.entered?'ยกเลิกบันทึก':'บันทึกแล้ว'}</button></div></div>`;
    }).join('');
-   return `<div class="page">${esc(pg.n)} <a href="${BASE+pg.u}" target="_blank" rel="noopener">เปิดใน E-Office ↗</a></div>`+pHtml+tHtml;
+   return `<div class="page">${esc(pg.n)} <a href="${BASE+pg.u}" target="_blank" rel="noopener">เปิดใน E-Office ↗</a></div>`+pHtml+tHtml+aHtml;
   }).join('');
   return `<section class="area ${total?'':'gap'}"><div class="ahead"><h2>${esc(a.n)}</h2><span style="color:var(--mute);font-size:13px">${esc(a.th)} · น้ำหนัก ${a.w}/40 · ${total} รายการ${todo?` (รอบันทึก ${todo})`:''}</span></div>${total?body:`<div class="empty" style="margin-top:8px">ยังไม่มีงานในด้านนี้สำหรับรอบ ${r}</div>`}</section>`;
  }).join('')+((unassignedProjs.length||unassignedTasks.length)?`<section class="area gap"><div class="ahead"><h2>ยังไม่ได้ระบุหน้า E-Office</h2></div>`+

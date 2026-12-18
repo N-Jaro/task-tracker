@@ -183,19 +183,27 @@ function buildServer() {
   s.registerTool('eoffice_checklist', { title: 'E-Office checklist', description: 'Items tagged for evaluation in a round, grouped by area and page, each with state (needs_info / ready / entered) and missing fields, plus summaries of closed projects for that round.',
     inputSchema: { round: z.number().int().optional().describe('Buddhist year; default the current round') }, annotations: RO },
     wrap(async ({ round }) => {
-      const r = round || L.roundOf(L.today()), allTasks = store.all('tasks'), ev = allTasks.filter(t => t.eval && L.roundOf(t.date || t.due) === r);
-      const closedProjects = store.all('projects')
+      const r0 = L.roundOf(L.today()), r = round || r0, allTasks = store.all('tasks'), ev = allTasks.filter(t => t.eval && L.roundOf(t.date || t.due) === r);
+      const allProjs = store.all('projects');
+      const closedProjects = allProjs
         .filter(p => p.status === 'done' && p.kind !== 'personal' && p.closedAt && L.roundOf(p.closedAt) === r)
         .map(p => {
           const pts = allTasks.filter(t => t.project === p.id);
           return { kind: 'project', id: p.id, title: p.name, page: p.page || '', page_name: PAGE[p.page]?.n || '', cat: p.cat || '', date: p.closedAt, entered: !!p.entered, state: p.entered ? 'entered' : (p.page ? 'ready' : 'needs_info'), task_count: pts.length, summary: p.summary || L.buildProjectSummary(p, pts) };
         });
+      const activeProjects = r === r0 ? allProjs
+        .filter(p => (p.status === 'active' || p.status === 'planning') && p.kind !== 'personal' && p.page && PAGE[p.page] && !ev.some(t => t.project === p.id))
+        .map(p => {
+          const pts = allTasks.filter(t => t.project === p.id);
+          return { kind: 'active_project', id: p.id, title: p.name, page: p.page, page_name: PAGE[p.page].n, cat: p.cat || '', status: p.status, state: 'in_progress', done: pts.filter(t => t.status === 'done').length, total: pts.length };
+        }) : [];
       return ok({ round: r, period: `14 พ.ย. ${r - 1} – 13 พ.ย. ${r}`,
         areas: AREAS.map(a => ({
           area: a.id, name: a.th,
           items: [
             ...closedProjects.filter(p => PAGE[p.page]?.area === a.id),
-            ...ev.filter(t => PAGE[t.page]?.area === a.id).map(t => ({ kind: 'task', id: t.id, title: t.title, archived: !!t.archived, page: t.page, page_name: PAGE[t.page].n, cat: t.cat, date: t.date, share: t.share, ev: t.ev, state: L.eoState(t), missing: t.entered ? [] : L.evalMissing(t) }))
+            ...ev.filter(t => PAGE[t.page]?.area === a.id).map(t => ({ kind: 'task', id: t.id, title: t.title, archived: !!t.archived, page: t.page, page_name: PAGE[t.page].n, cat: t.cat, date: t.date, share: t.share, ev: t.ev, state: L.eoState(t), missing: t.entered ? [] : L.evalMissing(t) })),
+            ...activeProjects.filter(p => PAGE[p.page]?.area === a.id)
           ]
         })),
         not_assigned_to_page: [

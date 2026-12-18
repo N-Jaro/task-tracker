@@ -845,12 +845,13 @@ addEventListener('hashchange',render);
 
 /* ---------- slide-over drawer control ---------- */
 function openDrawer(which){
- closeDrawers();
  S.drawer=which;
  document.body.style.overflow='hidden';
  $('backdrop').classList.add('open');
- const el=$(which==='task'?'dTask':'dProj');
- el.classList.add('open');el.setAttribute('aria-hidden','false');
+ ['dTask','dProj'].forEach(id=>{
+  const on=(which==='task'&&id==='dTask')||(which==='proj'&&id==='dProj');
+  $(id).classList.toggle('open',on);$(id).setAttribute('aria-hidden',on?'false':'true');
+ });
 }
 function closeDrawers(){
  S.drawer=null;S.editTask=null;S.editProj=null;

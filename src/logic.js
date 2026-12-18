@@ -32,13 +32,14 @@ function evalMissing(t) {
   if (!t.page) m.push('page'); else if (PAGE[t.page]?.c.length && !t.cat) m.push('cat');
   if (!t.date) m.push('date');
   if (t.share === '' || t.share == null) m.push('share');
-  if (!t.ev) m.push('ev');
+  if (!t.ev && !(t.images && t.images.length)) m.push('ev');
   return m;
 }
 const eoState = t => t.entered ? 'entered' : evalMissing(t).length ? 'needs_info' : 'ready';
 
 class InputError extends Error {}
 const str = (v, max, name) => { if (v == null) return ''; if (typeof v !== 'string') throw new InputError(name + ' must be text'); if (v.length > max) throw new InputError(name + ' is too long'); return v.trim(); };
+const cleanImages = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && /^[a-zA-Z0-9._-]{1,120}$/.test(x)).slice(0, 20) : [];
 
 // Cleans a task coming from the page or from AI. `prev` is the stored task when updating.
 function cleanTask(input, prev = {}) {
@@ -58,6 +59,7 @@ function cleanTask(input, prev = {}) {
   if (t.cat && t.page && PAGE[t.page].c.length && !PAGE[t.page].c.includes(t.cat)) throw new InputError('cat must be one of the categories of page ' + t.page + ' (see eoffice_catalog)');
   if (t.share === '' || t.share == null) t.share = ''; else { t.share = Number(t.share); if (!(t.share >= 0 && t.share <= 1)) throw new InputError('share must be between 0 and 1'); }
   t.ev = str(t.ev, 2000, 'ev');
+  t.images = cleanImages(t.images);
   if (t.status === 'done' && !t.doneAt) t.doneAt = today();
   if (t.status !== 'done') t.doneAt = '';
   t.created = t.created || Date.now();
@@ -73,6 +75,7 @@ function cleanProject(input, prev = {}) {
   p.summary = str(p.summary, 20000, 'summary');
   p.closedAt = p.closedAt || ''; if (!isDate(p.closedAt)) throw new InputError('closedAt must be YYYY-MM-DD');
   p.entered = !!p.entered;
+  p.images = cleanImages(p.images);
   p.page = p.page || ''; if (p.page && !PAGE[p.page]) throw new InputError('unknown E-Office page: ' + p.page);
   p.cat = str(p.cat, 500, 'cat');
   p.created = p.created || Date.now();

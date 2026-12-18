@@ -106,9 +106,41 @@ app.post('/logout', (req, res) => { auth.endSession(req, res); res.redirect('/lo
 /* ---------- REST API for the web page (session cookie) ---------- */
 const api = express.Router();
 api.use(auth.requireSession);
-api.use(express.json({ limit: '1mb' }));
+api.use(express.json({ limit: '6mb' }));
 // Cross-site requests can't add this header, so it blocks CSRF on top of SameSite cookies.
 api.use((req, res, next) => (req.method === 'GET' || req.get('X-Tracker') === '1') ? next() : res.status(403).json({ error: 'missing header' }));
+
+const UPLOAD_DIR = path.join(store.DATA_DIR, 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const SAFE_FILE = /^[a-zA-Z0-9._-]{1,120}$/;
+api.post('/upload', (req, res) => {
+  try {
+    const dataUrl = String(req.body?.dataUrl || '');
+    const m = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!m) return res.status(400).json({ error: 'รองรับเฉพาะไฟล์ภาพ JPG, PNG, WebP' });
+    const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+    const buf = Buffer.from(m[2], 'base64');
+    if (!buf.length || buf.length > 4 * 1024 * 1024) return res.status(400).json({ error: 'ไฟล์ภาพใหญ่เกิน 4 MB' });
+    const file = `${L.newId('img')}.${ext}`;
+    fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
+    res.json({ file });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+api.get('/uploads/:file', (req, res) => {
+  const f = req.params.file;
+  if (!SAFE_FILE.test(f)) return res.status(400).end();
+  const full = path.join(UPLOAD_DIR, f);
+  if (!fs.existsSync(full)) return res.status(404).end();
+  res.set('Cache-Control', 'private, max-age=31536000, immutable');
+  res.sendFile(full);
+});
+api.delete('/uploads/:file', (req, res) => {
+  const f = req.params.file;
+  if (!SAFE_FILE.test(f)) return res.status(400).json({ error: 'bad file' });
+  const full = path.join(UPLOAD_DIR, f);
+  if (fs.existsSync(full)) fs.unlinkSync(full);
+  res.json({ deleted: true });
+});
 api.get('/data', (req, res) => res.json({ version: store.version(), today: L.today(), projects: store.all('projects'), tasks: store.all('tasks') }));
 api.get('/version', (req, res) => res.json({ version: store.version() }));
 for (const c of ['projects', 'tasks']) {

@@ -23,8 +23,9 @@ elif [ -d /opt/alt/alt-nodejs22/root/usr/bin ]; then
   export PATH="/opt/alt/alt-nodejs22/root/usr/bin:$PATH"
 fi
 
-if [ "$OLD_LOCK" != "$NEW_LOCK" ] || [ ! -d node_modules ]; then
-  npm ci --omit=dev
+if [ "$OLD_LOCK" != "$NEW_LOCK" ] || [ ! -e node_modules ]; then
+  # Use `npm install` (not `npm ci`) so CloudLinux Node.js Selector's `node_modules` symlink is preserved.
+  npm install --omit=dev --no-audit --no-fund
 fi
 
 # Signal Phusion Passenger to restart the Node.js app cleanly.

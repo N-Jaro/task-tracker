@@ -942,11 +942,17 @@ function renderTaskDetail(t){
  ].filter(Boolean).join('');
  setSeg('tvStatusSeg',t.status||'todo');
  $('tvGcal').hidden=!(t.due||t.start);
- const lines=(t.notes||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- $('tvNotes').innerHTML=lines.length?lines.map(l=>{
-  const m=l.match(/^\[(\d{4}-\d{2}-\d{2})\]\s*(.*)$/);
-  if(m)return `<div class="tv-entry"><span class="tv-date">${esc(thDate(m[1]))}</span><div>${linkify(m[2])}</div></div>`;
-  return `<div class="tv-entry">${linkify(l)}</div>`;
+ const entries=[];
+ for(const raw of (t.notes||'').split(/\r?\n/)){
+  const m=raw.trim().match(/^\[(\d{4}-\d{2}-\d{2})\]\s*(.*)$/);
+  if(m){entries.push({date:m[1],lines:[m[2]]})}
+  else if(entries.length){entries[entries.length-1].lines.push(raw)}
+  else if(raw.trim()){entries.push({date:'',lines:[raw]})}
+ }
+ $('tvNotes').innerHTML=entries.length?entries.map(en=>{
+  const body=en.lines.join('\n').trim();
+  const html=linkify(body).replace(/\n/g,'<br>');
+  return `<div class="tv-entry">${en.date?`<span class="tv-date">${esc(thDate(en.date))}</span>`:''}<div>${html}</div></div>`;
  }).join(''):'<div class="empty" style="padding:18px">ยังไม่มีบันทึกอัปเดต — พิมพ์ด้านล่างเพื่อบันทึกความคืบหน้า</div>';
 }
 

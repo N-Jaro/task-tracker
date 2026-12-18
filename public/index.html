@@ -146,6 +146,14 @@ main.wrap{padding-top:18px;padding-bottom:84px}
 .qnote input{flex:1;min-height:34px;border:1.5px solid var(--acc);border-radius:8px;padding:0 10px;background:var(--bg);font-size:13.5px}
 .qnote button{min-height:34px;padding:0 12px;font-size:13px}
 
+/* Project filter banner on Tasks view */
+.pban{background:var(--surf);border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line));border-radius:var(--r);padding:12px 14px;margin-bottom:12px;display:grid;gap:8px;box-shadow:var(--shadow)}
+.pban-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pban-top h3{font-size:16px;line-height:1.3}
+.pban-acts{display:flex;gap:6px;flex-wrap:wrap}
+.pban-acts button{min-height:30px;padding:0 10px;font-size:12.5px}
+.pban-desc{font-size:13px;color:var(--mute);white-space:pre-line}
+
 /* Upcoming Google Calendar meetings */
 .cal-box{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px;overflow:hidden;box-shadow:var(--shadow)}
 .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:var(--surf2);border-bottom:1px solid var(--line);font-size:13px;font-weight:700}
@@ -385,6 +393,7 @@ dialog form{padding:18px;display:grid;gap:12px}
     <option value="due">กำหนดส่งใกล้สุด</option>
    </select>
   </div>
+  <section class="pban" id="projBanner" hidden></section>
   <section class="cal-box" id="calBox" hidden></section>
   <div id="tList"></div>
  </section>
@@ -786,12 +795,13 @@ function taskItemHtml(t,showProj=true){
 function fillProjectSelects(){
  const sorted=projects.slice().sort((a,b)=>a.name.localeCompare(b.name));
  const opts=sorted.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
- const tf=$('tProject'),tCur=tf.value;
+ const tf=$('tProject'),tCur=S.projFilter!==undefined?S.projFilter:tf.value;
  tf.innerHTML='<option value="">ทุกโครงการ</option><option value="-">ไม่ระบุโครงการ</option>'+opts;
- tf.value=tCur;
+ tf.value=tCur||'';
+ S.projFilter=tf.value;
  const qp=$('qProj'),qCur=qp.value;
  qp.innerHTML='<option value="">ไม่ระบุโครงการ</option>'+opts;
- qp.value=qCur||(tCur&&tCur!=='-'?tCur:'');
+ qp.value=(tf.value&&tf.value!=='-')?tf.value:(qCur||'');
 }
 
 function sortTasks(arr,mode){
@@ -820,13 +830,28 @@ function renderCal(){
  }).join('');
 }
 
+function renderProjBanner(pf){
+ const b=$('projBanner'),p=pf&&pf!=='-'?proj(pf):null;
+ if(!p){b.hidden=true;return}
+ const pts=tasks.filter(t=>t.project===p.id),dn=pts.filter(t=>t.status==='done').length,open=pts.length-dn,pc=pts.length?Math.round(dn/pts.length*100):0;
+ b.hidden=false;
+ b.innerHTML=`<div class="pban-top">
+   <div><h3>${esc(p.name)}</h3><div class="tmeta" style="margin-top:3px"><span class="pill ${p.status==='active'?'acc':p.status==='done'?'ok':''}">${PST[p.status]||''}</span><span>ค้าง ${open} · เสร็จแล้ว ${dn}/${pts.length} งาน</span>${p.closedAt?`<span>· ปิดเมื่อ ${esc(thDate(p.closedAt))}</span>`:''}</div></div>
+   <div class="pban-acts"><button type="button" data-p="${esc(p.id)}">รายละเอียดโครงการ</button><button type="button" data-clear-proj>× แสดงทุกงาน</button></div>
+  </div>
+  <div class="prog"><i style="width:${pc}%"></i></div>
+  ${p.summary?`<div class="pban-desc">${esc(p.summary)}</div>`:p.desc?`<div class="pban-desc">${esc(p.desc)}</div>`:''}`;
+}
+
 function renderTasks(){
  renderCal();
  fillProjectSelects();
  const q=$('tSearch').value.toLowerCase(),sh=$('tShow').value,pf=$('tProject').value,so=$('tSort').value;
+ renderProjBanner(pf);
+ const selProj=pf&&pf!=='-'?proj(pf):null;
  const ts=tasks.filter(t=>{
   if(sh==='archived')return !!t.archived&&(!pf||(pf==='-'?!t.project:t.project===pf))&&(!q||(t.title+' '+(t.notes||'')+' '+(proj(t.project)?.name||'')).toLowerCase().includes(q));
-  if(t.archived)return false;
+  if(t.archived&&!(selProj&&selProj.status==='done'))return false;
   if(pf&&(pf==='-'?t.project:t.project!==pf))return false;
   if(q&&!(t.title+' '+(t.notes||'')+' '+(proj(t.project)?.name||'')).toLowerCase().includes(q))return false;
   if(sh==='open')return t.status!=='done';
@@ -1193,11 +1218,15 @@ document.addEventListener('click',async e=>{
   $('tShow').value=k;if(location.hash!=='#tasks')location.hash='#tasks';else render();return;
  }
  if(el=g('[data-filter-proj]')){
-  e.stopPropagation();$('tProject').value=el.dataset.filterProj;
+  e.stopPropagation();S.projFilter=el.dataset.filterProj;
   if(location.hash!=='#tasks')location.hash='#tasks';else render();return;
  }
  if(el=g('[data-viewproj]')){
-  $('tProject').value=el.dataset.viewproj;$('tShow').value='open';location.hash='#tasks';return;
+  S.projFilter=el.dataset.viewproj;$('tShow').value='all';
+  if(location.hash!=='#tasks')location.hash='#tasks';else render();return;
+ }
+ if(g('[data-clear-proj]')){
+  S.projFilter='';$('tProject').value='';$('tShow').value='open';render();return;
  }
  if(el=g('[data-done]')){
   const t=tasks.find(x=>x.id===el.dataset.done);if(!t)return;
@@ -1286,6 +1315,7 @@ $('mobTheme').onclick=()=>{$('mobMenu').classList.remove('open');toggleTheme()};
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',syncThemeUi);
 syncThemeUi();
 document.addEventListener('click',e=>{if(!e.target.closest('#mobMenu,#mobMenuBtn'))$('mobMenu').classList.remove('open')});
+$('tProject').addEventListener('input',()=>{S.projFilter=$('tProject').value});
 ['pSearch','pFilter','pKind','tSearch','tProject','tShow','tSort','round'].forEach(i=>$(i).addEventListener('input',render));
 
 const b64uDec=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};

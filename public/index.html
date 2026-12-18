@@ -36,6 +36,7 @@
   --r:12px;
 }
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.55 "IBM Plex Sans Thai","Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -178,13 +179,13 @@ main.wrap{padding-top:18px;padding-bottom:84px}
 /* Slide-over Drawer */
 .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;opacity:0;pointer-events:none;transition:opacity .18s}
 .backdrop.open{opacity:1;pointer-events:auto}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--surf);border-left:1px solid var(--line);z-index:41;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .2s cubic-bezier(.22,1,.36,1);box-shadow:-12px 0 40px rgba(0,0,0,.18)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--surf);border-left:1px solid var(--line);z-index:41;display:flex;flex-direction:column;overflow:hidden;transform:translateX(100%);transition:transform .2s cubic-bezier(.22,1,.36,1);box-shadow:-12px 0 40px rgba(0,0,0,.18)}
 .drawer.open{transform:translateX(0)}
-.drawer form{display:flex;flex-direction:column;height:100%}
-.dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.drawer form{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
+.dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex-shrink:0}
 .dh h2{font-size:18px}
-.db{flex:1;overflow-y:auto;padding:16px 18px;display:grid;gap:14px;align-content:start}
-.df{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px;border-top:1px solid var(--line);background:var(--surf)}
+.db{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px 18px;display:grid;gap:14px;align-content:start}
+.df{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px;border-top:1px solid var(--line);background:var(--surf);flex-shrink:0}
 .df div{display:flex;gap:8px}
 .f{display:grid;gap:5px}
 .f label{font-size:12.5px;color:var(--mute);font-weight:600}
@@ -266,7 +267,7 @@ dialog form{padding:18px;display:grid;gap:12px}
   .qnote button{min-height:36px;flex:1}
 
   /* Bottom-sheet drawer on mobile */
-  .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;max-height:92dvh;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(105%)}
+  .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;height:90dvh;max-height:90dvh;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(105%)}
   .drawer.open{transform:translateY(0)}
   .dh{padding:12px 16px}
   .db{padding:14px 16px}
@@ -810,12 +811,14 @@ addEventListener('hashchange',render);
 function openDrawer(which){
  closeDrawers();
  S.drawer=which;
+ document.body.style.overflow='hidden';
  $('backdrop').classList.add('open');
  const el=$(which==='task'?'dTask':'dProj');
  el.classList.add('open');el.setAttribute('aria-hidden','false');
 }
 function closeDrawers(){
  S.drawer=null;S.editTask=null;S.editProj=null;
+ document.body.style.overflow='';
  $('backdrop').classList.remove('open');
  ['dTask','dProj'].forEach(id=>{$(id).classList.remove('open');$(id).setAttribute('aria-hidden','true')});
 }

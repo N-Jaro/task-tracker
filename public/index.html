@@ -207,13 +207,14 @@ dialog form{padding:18px;display:grid;gap:12px}
   body{font-size:15px}
   .wrap{padding:0 12px}
 
-  /* Compact single-row topbar; move tabs to fixed bottom nav */
+  /* Compact single-row topbar; remove backdrop-filter so fixed bottom nav anchors to viewport */
+  .topbar{backdrop-filter:none;background:var(--surf)}
   .topbar-in{min-height:48px;padding:6px 0;gap:8px;flex-wrap:nowrap}
   .brand span:last-child{font-size:15px}
   .tools{gap:4px;flex-wrap:nowrap}
   .tools a,.tools button{min-height:32px;padding:0 8px;font-size:12px}
-  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:35;background:color-mix(in srgb,var(--surf) 94%,transparent);backdrop-filter:blur(14px);border:0;border-top:1px solid var(--line);border-radius:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,1fr);gap:4px;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
-  .tabs a{flex-direction:column;gap:2px;padding:6px 4px;font-size:11.5px;justify-content:center;position:relative;border-radius:10px}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:35;background:color-mix(in srgb,var(--surf) 96%,transparent);backdrop-filter:blur(14px);border:0;border-top:1px solid var(--line);border-radius:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,1fr);gap:4px;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+  .tabs a{flex-direction:column;gap:2px;padding:8px 4px 6px;font-size:11.5px;justify-content:center;position:relative;border-radius:10px}
   .tabs a svg{display:block}
   .tabs a[aria-current=true]{background:var(--acc-soft);color:var(--acc);box-shadow:none}
   .tabs .cnt{position:absolute;top:3px;right:calc(50% - 24px);font-size:10.5px;padding:0 5px;line-height:1.45;min-width:17px;text-align:center}

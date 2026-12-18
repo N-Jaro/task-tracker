@@ -4,6 +4,7 @@ const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { z } = require('zod');
 const store = require('./db');
 const L = require('./logic');
+const calendar = require('./calendar');
 const { AREAS, PAGE, BASE } = require('./catalog');
 
 const INSTRUCTIONS = `This is the user's personal work tracker (ระบบติดตามงาน): projects, tasks, and tags that map tasks to the
@@ -37,7 +38,10 @@ const view = t => {
 const taskFields = {
   project: z.string().optional().describe('Project id or (part of) its name; "" for no project'),
   status: z.enum(['todo', 'doing', 'done']).optional().describe('todo = ยังไม่เริ่ม, doing = กำลังทำ, done = เสร็จแล้ว'),
-  due: z.string().optional().describe('Due date YYYY-MM-DD, or "" to clear'),
+  due: z.string().optional().describe('Due or meeting date YYYY-MM-DD, or "" to clear'),
+  start: z.string().optional().describe('Optional meeting start time HH:MM (24h, e.g. 13:30)'),
+  end: z.string().optional().describe('Optional meeting end time HH:MM (24h, e.g. 15:00)'),
+  loc: z.string().optional().describe('Optional meeting location or video call URL'),
   priority: z.enum(['normal', 'high', 'low']).optional(),
   notes: z.string().optional().describe('Replaces the notes. To add a line instead, use append_note on update_task.'),
   eval: z.boolean().optional().describe('true if this work counts for the E-Office evaluation'),
@@ -150,6 +154,10 @@ function buildServer() {
         areas: AREAS.map(a => ({ area: a.id, name: a.th, items: ev.filter(t => PAGE[t.page]?.area === a.id).map(t => ({ id: t.id, title: t.title, page: t.page, page_name: PAGE[t.page].n, cat: t.cat, date: t.date, share: t.share, ev: t.ev, state: L.eoState(t), missing: t.entered ? [] : L.evalMissing(t) })) })),
         not_assigned_to_page: ev.filter(t => !PAGE[t.page]).map(t => ({ id: t.id, title: t.title })) });
     }));
+
+  s.registerTool('upcoming_meetings', { title: 'Upcoming Google Calendar meetings', description: 'List upcoming meetings from the user\'s connected Google Calendar (.ics feed) for the next N days (default 14).',
+    inputSchema: { days: z.number().int().min(1).max(30).optional() }, annotations: RO },
+    wrap(async ({ days = 14 }) => ok(await calendar.upcoming({ days }))));
 
   return s;
 }

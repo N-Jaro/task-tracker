@@ -27,6 +27,7 @@ const L = require('./src/logic');
 const { AREAS, BASE } = require('./src/catalog');
 const auth = require('./src/auth');
 const oauth = require('./src/oauth');
+const calendar = require('./src/calendar');
 const { buildServer } = require('./src/mcp');
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -112,6 +113,12 @@ api.get('/export', (req, res) => {
 });
 api.get('/connections', (req, res) => res.json(oauth.listConnections()));
 api.delete('/connections/:id', (req, res) => res.json({ revoked: oauth.revokeClient(req.params.id) }));
+api.get('/calendar', async (req, res) => {
+  try {
+    const days = Math.min(30, Math.max(1, Number(req.query.days) || 14));
+    res.json(await calendar.upcoming({ days, force: req.query.refresh === '1' }));
+  } catch (e) { res.status(502).json({ configured: true, events: [], error: e.message }); }
+});
 app.use('/api', api);
 
 /* ---------- Public PWA assets (must load without session for Home Screen install) ---------- */

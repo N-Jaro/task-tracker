@@ -16,6 +16,12 @@ function isDate(s) {
   const dt = new Date(y, m - 1, d);
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
+function isTime(s) {
+  if (s === '') return true;
+  if (typeof s !== 'string' || !/^\d{2}:\d{2}$/.test(s)) return false;
+  const [h, m] = s.split(':').map(Number);
+  return h >= 0 && h <= 23 && m >= 0 && m <= 59;
+}
 const newId = (prefix = '') => (prefix ? prefix + '-' : '') + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
 
 const TASK_STATUS = ['todo', 'doing', 'done'];
@@ -43,6 +49,8 @@ function cleanTask(input, prev = {}) {
   t.status = t.status || 'todo'; if (!TASK_STATUS.includes(t.status)) throw new InputError('status must be todo, doing or done');
   t.priority = t.priority || 'normal'; if (!['normal', 'high', 'low'].includes(t.priority)) throw new InputError('priority must be normal, high or low');
   for (const k of ['due', 'date', 'doneAt']) { t[k] = t[k] || ''; if (!isDate(t[k])) throw new InputError(k + ' must be YYYY-MM-DD'); }
+  for (const k of ['start', 'end']) { t[k] = t[k] || ''; if (!isTime(t[k])) throw new InputError(k + ' must be HH:MM'); }
+  t.loc = str(t.loc, 500, 'loc');
   t.notes = str(t.notes, 20000, 'notes');
   t.eval = !!t.eval; t.entered = !!t.entered;
   t.page = t.page || ''; if (t.page && !PAGE[t.page]) throw new InputError('unknown E-Office page: ' + t.page);

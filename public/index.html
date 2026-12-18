@@ -133,6 +133,19 @@ main.wrap{padding-top:18px;padding-bottom:84px}
 .qnote input{flex:1;min-height:34px;border:1.5px solid var(--acc);border-radius:8px;padding:0 10px;background:var(--bg);font-size:13.5px}
 .qnote button{min-height:34px;padding:0 12px;font-size:13px}
 
+/* Upcoming Google Calendar meetings */
+.cal-box{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px;overflow:hidden;box-shadow:var(--shadow)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:var(--surf2);border-bottom:1px solid var(--line);font-size:13px;font-weight:700}
+.cal-head .cal-acts{display:flex;align-items:center;gap:6px}
+.cal-head button{min-height:26px;padding:0 8px;font-size:12px;border-radius:7px}
+.cal-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13.5px}
+.cal-row:last-child{border-bottom:0}
+.cal-row b{font-weight:600;display:block;line-height:1.3}
+.cal-row .tmeta{margin-top:2px}
+.cal-row button{min-height:28px;padding:0 9px;font-size:12px}
+.three{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}
+.gcal-btn{width:100%;justify-content:center;font-weight:600;border-style:dashed}
+
 /* Projects grid */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
 .card{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow);transition:border-color .12s}
@@ -260,7 +273,7 @@ dialog form{padding:18px;display:grid;gap:12px}
   .df{padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
   .f input,.f select,.f textarea,.pt-add input{font-size:16px;min-height:42px}
   .seg button{min-height:38px;font-size:13.5px}
-  .two{grid-template-columns:1fr}
+  .two,.three{grid-template-columns:1fr}
 
   /* E-Office & Toast */
   .eo{grid-template-columns:1fr}
@@ -323,6 +336,7 @@ dialog form{padding:18px;display:grid;gap:12px}
     <option value="due">กำหนดส่งใกล้สุด</option>
    </select>
   </div>
+  <section class="cal-box" id="calBox" hidden></section>
   <div id="tList"></div>
  </section>
 
@@ -401,7 +415,13 @@ dialog form{padding:18px;display:grid;gap:12px}
     </div>
    </div>
    <div class="f"><label for="t_notes">บันทึก/รายละเอียดทั้งหมด</label><textarea id="t_notes" placeholder="บันทึกความคืบหน้า ลิงก์ หรือรายละเอียดงาน"></textarea></div>
-   <div class="f"><label for="t_due">กำหนดส่ง (ไม่บังคับ)</label><input id="t_due" type="date"></div>
+   <div class="three">
+    <div class="f"><label for="t_due">วันที่ / กำหนดส่ง</label><input id="t_due" type="date"></div>
+    <div class="f"><label for="t_start">เริ่ม (ไม่บังคับ)</label><input id="t_start" type="time"></div>
+    <div class="f"><label for="t_end">สิ้นสุด</label><input id="t_end" type="time"></div>
+   </div>
+   <div class="f"><label for="t_loc">สถานที่ / ลิงก์ประชุม (ไม่บังคับ)</label><input id="t_loc" placeholder="ห้องประชุม หรือลิงก์ Google Meet / Zoom"></div>
+   <button type="button" class="gcal-btn" id="tGcal">📅 เพิ่มลง Google Calendar ↗</button>
    <label class="cb"><input type="checkbox" id="t_eval"> ใช้งานนี้ในการประเมิน E-Office</label>
    <fieldset id="evalBox">
     <legend>ข้อมูลสำหรับบันทึก E-Office</legend>
@@ -517,8 +537,30 @@ function lastNoteLine(notes){
  return ls.length?ls[ls.length-1]:'';
 }
 
-let projects=[],tasks=[];
+let projects=[],tasks=[],cal={configured:false,events:[],collapsed:false};
 const S={editTask:null,editProj:null,drawer:null,inlineNoteId:null,taskStatus:'todo',taskPri:'normal'};
+
+function addMin(hhmm,mins){
+ const [h,m]=hhmm.split(':').map(Number);const tot=(h*60+m+mins)%1440;
+ return pad(Math.floor(tot/60))+':'+pad(tot%60);
+}
+function gcalUrl(t){
+ const d=t.due||t.date||today();
+ const ymd=d.replace(/-/g,'');
+ let dates;
+ if(t.start){
+  const endT=t.end||addMin(t.start,60);
+  dates=`${ymd}T${t.start.replace(':','')}00/${ymd}T${endT.replace(':','')}00`;
+ }else{
+  const [y,m,day]=d.split('-').map(Number);
+  const nxt=new Date(y,m-1,day+1);
+  dates=`${ymd}/${nxt.getFullYear()}${pad(nxt.getMonth()+1)}${pad(nxt.getDate())}`;
+ }
+ const p=new URLSearchParams({action:'TEMPLATE',text:t.title||'งานใหม่',dates,ctz:'Asia/Bangkok'});
+ if(t.notes)p.set('details',t.notes);
+ if(t.loc)p.set('location',t.loc);
+ return 'https://calendar.google.com/calendar/render?'+p.toString();
+}
 
 /* ---------- storage (server API) ---------- */
 let version=0;
@@ -558,7 +600,14 @@ async function poll(){
  if(document.hidden||S.drawer||S.inlineNoteId)return;
  try{const v=(await call('GET','/api/version')).version;if(v!==version)await load()}catch(e){}
 }
-function startDb(){load();setInterval(poll,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})}
+async function loadCal(force=false){
+ try{
+  const r=await call('GET','/api/calendar?days=14'+(force?'&refresh=1':''));
+  cal.configured=!!r.configured;cal.events=r.events||[];cal.error=r.error||'';
+  renderCal();
+ }catch(e){}
+}
+function startDb(){load();loadCal();setInterval(poll,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})}
 
 /* ---------- helpers ---------- */
 const proj=id=>projects.find(p=>p.id===id);
@@ -602,6 +651,8 @@ function taskItemHtml(t,showProj=true){
     ${showProj&&p?`<span class="pill link" data-filter-proj="${esc(p.id)}">${esc(p.name)}</span>`:''}
     ${t.priority==='high'?'<span class="pill danger">สำคัญสูง</span>':''}
     ${t.due?`<span class="pill ${late?'danger':''}">${late?'เลยกำหนด ':'กำหนด '}${thDate(t.due)}</span>`:''}
+    ${t.start?`<span class="pill">🕒 ${esc(t.start)}${t.end?'–'+esc(t.end):''}</span>`:''}
+    ${t.loc&&/^https?:\/\//i.test(t.loc)?`<a class="pill link" href="${esc(t.loc)}" target="_blank" rel="noopener" style="text-decoration:none" onclick="event.stopPropagation()">เข้าร่วม ↗</a>`:t.loc?`<span class="pill">📍 ${esc(t.loc)}</span>`:''}
     ${t.eval?`<span class="pill ${t.entered?'ok':'acc'}">E-Office${t.entered?' ✓':''}</span>`:''}
    </div>
   </div>
@@ -634,7 +685,25 @@ function sortTasks(arr,mode){
  return cp;
 }
 
+function renderCal(){
+ const box=$('calBox');
+ if(!cal.configured){box.hidden=true;return}
+ box.hidden=false;
+ const td=today(),list=cal.events.slice(0,8);
+ const head=`<div class="cal-head"><span>📅 ประชุมที่จะถึง (${cal.events.length})</span><div class="cal-acts"><button type="button" data-cal-ref title="รีเฟรชปฏิทิน">↻</button><button type="button" data-cal-tog>${cal.collapsed?'แสดง':'ซ่อน'}</button></div></div>`;
+ if(cal.collapsed){box.innerHTML=head;return}
+ if(cal.error){box.innerHTML=head+`<div class="cal-row" style="color:var(--warn)">โหลดปฏิทินไม่สำเร็จ: ${esc(cal.error)}</div>`;return}
+ if(!list.length){box.innerHTML=head+`<div class="cal-row" style="color:var(--mute)">ไม่มีประชุมใน 14 วันข้างหน้า</div>`;return}
+ box.innerHTML=head+list.map((ev,idx)=>{
+  const isTd=ev.date===td;
+  const time=ev.allDay?'ทั้งวัน':(ev.start+(ev.end?'–'+ev.end:''));
+  const hasUrl=ev.loc&&/^https?:\/\//i.test(ev.loc);
+  return `<div class="cal-row"><div><b>${esc(ev.title||'(ไม่มีชื่อ)')}</b><div class="tmeta"><span class="pill ${isTd?'acc':''}">${isTd?'วันนี้':esc(thDate(ev.date))}</span><span class="pill">${esc(time)}</span>${hasUrl?`<a class="pill link" href="${esc(ev.loc)}" target="_blank" rel="noopener" style="text-decoration:none">เข้าร่วม ↗</a>`:ev.loc?`<span>📍 ${esc(ev.loc)}</span>`:''}</div></div><button type="button" data-cal-add="${idx}">+ สร้างงาน</button></div>`;
+ }).join('');
+}
+
 function renderTasks(){
+ renderCal();
  fillProjectSelects();
  const q=$('tSearch').value.toLowerCase(),sh=$('tShow').value,pf=$('tProject').value,so=$('tSort').value;
  const ts=tasks.filter(t=>{
@@ -772,7 +841,7 @@ function openTask(id,preset={}){
   tl.hidden=false;
  }else tl.hidden=true;
  $('t_project').innerHTML='<option value="">— ไม่ระบุโครงการ —</option>'+projects.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
- $('t_title').value=t.title||'';$('t_project').value=t.project||'';$('t_due').value=t.due||'';$('t_notes').value=t.notes||'';$('t_append').value='';
+ $('t_title').value=t.title||'';$('t_project').value=t.project||'';$('t_due').value=t.due||'';$('t_start').value=t.start||'';$('t_end').value=t.end||'';$('t_loc').value=t.loc||'';$('t_notes').value=t.notes||'';$('t_append').value='';
  setSeg('t_status_seg',S.taskStatus);setSeg('t_pri_seg',S.taskPri);
  $('t_eval').checked=!!t.eval;fillPage($('t_page'),t.page);fillCat($('t_cat'),t.page,t.cat);
  $('t_date').value=t.date||'';$('t_share').value=t.share??'';$('t_ev').value=t.ev||'';$('t_entered').checked=!!t.entered;
@@ -802,7 +871,7 @@ $('fTask').addEventListener('submit',e=>{
  const o=S.editTask;if(!o)return;
  const t={...o};delete t._new;
  Object.assign(t,{
-  title:$('t_title').value.trim(),project:$('t_project').value,status:S.taskStatus,due:$('t_due').value,priority:S.taskPri,
+  title:$('t_title').value.trim(),project:$('t_project').value,status:S.taskStatus,due:$('t_due').value,start:$('t_start').value,end:$('t_end').value,loc:$('t_loc').value.trim(),priority:S.taskPri,
   notes:$('t_notes').value.trim(),eval:$('t_eval').checked,page:$('t_page').value,cat:$('t_cat').value,date:$('t_date').value,
   share:$('t_share').value===''?'':Math.min(1,Math.max(0,+$('t_share').value)),ev:$('t_ev').value.trim(),entered:$('t_entered').checked
  });
@@ -812,6 +881,10 @@ $('fTask').addEventListener('submit',e=>{
  put('tasks',t);closeDrawers();
 });
 $('tDel').onclick=()=>{const t=tasks.find(x=>x.id===S.editTask?.id);if(!t)return;closeDrawers();del('tasks',t.id);toast('ลบงานแล้ว',()=>put('tasks',t))};
+$('tGcal').onclick=()=>{
+ const url=gcalUrl({title:$('t_title').value.trim(),due:$('t_due').value,date:$('t_date').value,start:$('t_start').value,end:$('t_end').value,loc:$('t_loc').value.trim(),notes:$('t_notes').value.trim()});
+ window.open(url,'_blank','noopener');
+};
 
 /* ---------- project drawer ---------- */
 function renderProjTasks(){
@@ -906,6 +979,13 @@ document.addEventListener('click',async e=>{
  if(el=g('[data-addto]')){const p=proj(el.dataset.addto);openTask(null,{project:p.id,...(p.page?{eval:false,page:p.page,cat:p.cat}:{})});return}
  if(el=g('[data-ent]')){const t=tasks.find(x=>x.id===el.dataset.ent);if(t)put('tasks',{...t,entered:!t.entered});return}
  if(el=g('[data-copy]')){const t=tasks.find(x=>x.id===el.dataset.copy);if(!t)return;try{await navigator.clipboard.writeText(entryText(t));el.textContent='คัดลอกแล้ว'}catch(_){el.textContent='ไม่สำเร็จ'}setTimeout(()=>el.textContent='คัดลอก',1500);return}
+ if(el=g('[data-cal-ref]')){loadCal(true);return}
+ if(el=g('[data-cal-tog]')){cal.collapsed=!cal.collapsed;renderCal();return}
+ if(el=g('[data-cal-add]')){
+  const ev=cal.events[+el.dataset.calAdd];if(!ev)return;
+  openTask(null,{title:ev.title||'',due:ev.date,date:ev.date,start:ev.start,end:ev.end,loc:ev.loc||'',notes:ev.desc||''});
+  return;
+ }
  if(el=g('[data-revoke]')){try{await call('DELETE','/api/connections/'+encodeURIComponent(el.dataset.revoke));el.closest('.trow').remove()}catch(_){el.textContent='ไม่สำเร็จ'}return}
 });
 

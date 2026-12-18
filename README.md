@@ -110,6 +110,16 @@ cd ~/task-tracker && bash scripts/deploy.sh
 | `list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task` | จัดการงาน (`append_note` เพิ่มบันทึกพร้อมวันที่) |
 | `eoffice_catalog` | หน้าและประเภทของ E-Office ตามตัวเลือกจริง |
 | `eoffice_checklist` | รายการประเมินของรอบ แยกตามด้าน พร้อมสถานะและข้อมูลที่ขาด |
+| `upcoming_meetings` | ดึงรายการประชุมจาก Google Calendar (`.ics`) ที่กำลังจะมาถึง |
+
+### เชื่อม Google Calendar (ไม่บังคับ)
+1. เปิด Google Calendar บนเว็บ → **Settings (⚙) → Settings** → เลือกปฏิทินทางซ้าย
+2. เลื่อนลงไปที่ **Integrate calendar** → คัดลอก **Secret address in iCal format** (`https://calendar.google.com/calendar/ical/.../basic.ics`)
+3. เพิ่มลงใน `.env` บนเซิร์ฟเวอร์ (ใส่หลายปฏิทินคั่นด้วย `,` ได้):
+   ```env
+   GCAL_ICS_URL=https://calendar.google.com/calendar/ical/.../basic.ics
+   ```
+4. รีสตาร์ตแอป (`touch ~/task-tracker/tmp/restart.txt`) — รายการประชุมจะขึ้นในหน้า **งาน** พร้อมปุ่ม **+ สร้างงาน** และในหน้าแก้ไขงานมีปุ่ม **เพิ่มลง Google Calendar ↗**
 
 ระบบตรวจข้อมูลทุกครั้ง: ประเภท E-Office ต้องตรงกับตัวเลือกจริง วันที่ต้องเป็น YYYY-MM-DD สัดส่วน 0–1
 ไม่มีเครื่องมือลบโครงการ (ลบได้จากหน้าเว็บเท่านั้น)

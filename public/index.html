@@ -539,12 +539,45 @@ dialog form{padding:18px;display:grid;gap:12px}
  </form>
 </aside>
 
-<!-- Project Slide-Over Drawer -->
+<!-- Project Slide-Over Drawer (Detail View + Edit Form) -->
 <aside class="drawer" id="dProj" aria-hidden="true">
+ <div class="dview" id="pView" hidden>
+  <div class="dh">
+   <span class="pill">รายละเอียดโครงการ</span>
+   <div class="dh-acts">
+    <button type="button" id="pToEdit">แก้ไข</button>
+    <button type="button" class="ghost" id="pViewClose" aria-label="ปิด">✕</button>
+   </div>
+  </div>
+  <div class="db">
+   <h3 class="tv-title" id="pvName"></h3>
+   <div class="tmeta" id="pvMeta"></div>
+   <div class="prog" id="pvProg"><i style="width:0%"></i></div>
+   <div class="tv-entry" id="pvDesc" hidden style="white-space:pre-line"></div>
+   <div id="pvSumWrap" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+     <span class="tv-sec" style="margin:0">สรุปผลงานโครงการ (E-Office)</span>
+     <button type="button" id="pvCopySum" style="min-height:26px;padding:0 8px;font-size:12px">คัดลอกสรุป</button>
+    </div>
+    <div class="tv-entry" id="pvSum" style="white-space:pre-line"></div>
+   </div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" id="pCloseProj" class="gcal-btn" style="flex:1">✓ ปิดโครงการและเก็บงานเข้าคลัง</button>
+    <button type="button" id="pReopenProj" class="gcal-btn" style="flex:1" hidden>↺ เปิดโครงการอีกครั้ง</button>
+   </div>
+   <div class="sec" style="margin-top:4px"><h2>งานในโครงการ</h2><span id="ptCnt">0</span></div>
+   <div class="pt-add"><input id="pQuickTask" placeholder="+ เพิ่มงานเข้าโครงการนี้แล้วกดเพิ่ม…"><button type="button" id="pAddTask">เพิ่ม</button></div>
+   <div class="list" id="ptasks"></div>
+  </div>
+ </div>
+
  <form id="fProj">
   <div class="dh">
    <h2 id="dProjH">โครงการ</h2>
-   <button type="button" class="ghost" id="pClose" aria-label="ปิด">✕</button>
+   <div class="dh-acts">
+    <button type="button" id="pToView" hidden>ดูรายละเอียด</button>
+    <button type="button" class="ghost" id="pClose" aria-label="ปิด">✕</button>
+   </div>
   </div>
   <div class="db">
    <div class="f"><label for="p_name">ชื่อโครงการ</label><input id="p_name" required></div>
@@ -562,15 +595,6 @@ dialog form{padding:18px;display:grid;gap:12px}
    </div>
    <div class="f"><label for="p_page">หน้า E-Office เริ่มต้นของโครงการ (ไม่บังคับ)</label><select id="p_page"></select></div>
    <div class="f"><label for="p_cat">ประเภทเริ่มต้น (ไม่บังคับ)</label><select id="p_cat"></select></div>
-   <div id="pCloseBar" style="display:flex;gap:8px;flex-wrap:wrap">
-    <button type="button" id="pCloseProj" class="gcal-btn">✓ ปิดโครงการและเก็บงานทั้งหมดเข้าคลัง</button>
-    <button type="button" id="pReopenProj" class="gcal-btn" hidden>↺ เปิดโครงการอีกครั้ง (นำงานออกจากคลัง)</button>
-   </div>
-   <div id="ptWrap">
-    <div class="sec" style="margin-top:4px"><h2>งานในโครงการ</h2><span id="ptCnt">0</span></div>
-    <div class="pt-add"><input id="pQuickTask" placeholder="+ เพิ่มงานเข้าโครงการนี้แล้วกดเพิ่ม…"><button type="button" id="pAddTask">เพิ่ม</button></div>
-    <div class="list" id="ptasks"></div>
-   </div>
   </div>
   <div class="df">
    <button type="button" class="danger-btn" id="pDel">ลบโครงการ</button>
@@ -663,7 +687,7 @@ function lastNoteLine(notes){
 }
 
 let projects=[],tasks=[],cal={configured:false,events:[],collapsed:false};
-const S={editTask:null,editProj:null,drawer:null,taskMode:'edit',inlineNoteId:null,taskStatus:'todo',taskPri:'normal'};
+const S={editTask:null,editProj:null,drawer:null,taskMode:'edit',projMode:'view',inlineNoteId:null,taskStatus:'todo',taskPri:'normal'};
 const linkify=s=>esc(s).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 
 function addMin(hhmm,mins){
@@ -970,7 +994,10 @@ function render(){
  const v=view();
  stats();
  if(v==='tasks')renderTasks();else if(v==='projects')renderProjects();else renderEo();
- if(S.drawer==='proj'&&S.editProj)renderProjTasks();
+ if(S.drawer==='proj'&&S.editProj){
+  const latestP=proj(S.editProj.id);
+  if(latestP&&S.projMode==='view'){S.editProj={...latestP,_new:false};renderProjDetail(latestP)}
+ }
  if(S.drawer==='task'&&S.taskMode==='view'&&S.editTask){
   const latest=tasks.find(x=>x.id===S.editTask.id);
   if(latest){S.editTask={...latest,_new:false};renderTaskDetail(latest)}
@@ -996,7 +1023,7 @@ function closeDrawers(){
 }
 $('backdrop').onclick=closeDrawers;
 $('tClose').onclick=$('tCancel').onclick=$('tViewClose').onclick=closeDrawers;
-$('pClose').onclick=$('pCancel').onclick=closeDrawers;
+$('pClose').onclick=$('pCancel').onclick=$('pViewClose').onclick=closeDrawers;
 
 /* ---------- page/category selects ---------- */
 function fillPage(sel,val){sel.innerHTML='<option value="">— ไม่ระบุ —</option>'+AREAS.map(a=>`<optgroup label="${esc(a.n)}">`+a.pages.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}</option>`).join('')+'</optgroup>').join('');sel.value=val||''}
@@ -1147,42 +1174,94 @@ $('tGcal').onclick=()=>{
  window.open(url,'_blank','noopener');
 };
 
-/* ---------- project drawer ---------- */
-function renderProjTasks(){
- const id=S.editProj.id,ts=tasks.filter(t=>t.project===id);
+/* ---------- project drawer (detail view + edit form) ---------- */
+function renderProjDetail(p){
+ const ts=tasks.filter(t=>t.project===p.id),dn=ts.filter(t=>t.status==='done').length,open=ts.length-dn,pc=ts.length?Math.round(dn/ts.length*100):0;
+ const pg=PAGE[p.page];
+ $('pvName').textContent=p.name||'';
+ $('pvMeta').innerHTML=[
+  `<span class="pill ${p.status==='active'?'acc':p.status==='done'?'ok':''}">${PST[p.status]||''}</span>`,
+  `<span class="pill">${p.kind==='personal'?'ส่วนตัว':'งาน'}</span>`,
+  p.closedAt?`<span class="pill">ปิดเมื่อ ${esc(thDate(p.closedAt))}</span>`:'',
+  pg?`<span class="pill">${esc(pg.n)}</span>`:'',
+  `<span>ค้าง ${open} · เสร็จแล้ว ${dn}/${ts.length}</span>`
+ ].filter(Boolean).join('');
+ $('pvProg').innerHTML=`<i style="width:${pc}%"></i>`;
+ $('pvDesc').hidden=!p.desc;$('pvDesc').textContent=p.desc||'';
+ $('pvSumWrap').hidden=!p.summary;$('pvSum').textContent=p.summary||'';
+ $('pCloseProj').hidden=p.status==='done';
+ $('pReopenProj').hidden=p.status!=='done';
  $('ptCnt').textContent=ts.length;
  $('ptasks').innerHTML=ts.length?ts.sort((a,b)=>(a.status==='done')-(b.status==='done')||(a.created||0)-(b.created||0)).map(t=>taskItemHtml(t,false)).join(''):'<div class="empty" style="border:0">ยังไม่มีงานในโครงการนี้</div>';
 }
+
+function populateProjForm(p,isNew){
+ $('dProjH').textContent=isNew?'โครงการใหม่':'แก้ไขโครงการ';
+ $('pToView').hidden=isNew;
+ $('p_name').value=p.name||'';$('p_status').value=p.status||'active';$('p_kind').value=p.kind||'work';$('p_desc').value=p.desc||'';$('p_summary').value=p.summary||'';
+ fillPage($('p_page'),p.page);fillCat($('p_cat'),p.page,p.cat);
+ $('pDel').hidden=isNew;
+ $('pSumWrap').hidden=isNew&&!p.summary;
+}
+
+function setProjMode(mode){
+ S.projMode=mode;
+ $('pView').hidden=mode!=='view';
+ $('fProj').hidden=mode!=='edit';
+}
+
 function openProj(id){
  const p=id?proj(id):{id:pid(),name:'',status:'active',kind:'work',created:Date.now()};
  if(!p)return;S.editProj={...p,_new:!id};
- $('dProjH').textContent=id?'แก้ไขโครงการ':'โครงการใหม่';
- $('p_name').value=p.name||'';$('p_status').value=p.status||'active';$('p_kind').value=p.kind||'work';$('p_desc').value=p.desc||'';$('p_summary').value=p.summary||'';
- fillPage($('p_page'),p.page);fillCat($('p_cat'),p.page,p.cat);
- $('pDel').hidden=!id;$('ptWrap').hidden=!id;$('pQuickTask').value='';
- $('pSumWrap').hidden=!id&&!p.summary;
- $('pCloseBar').hidden=!id;
- $('pCloseProj').hidden=!id||p.status==='done';
- $('pReopenProj').hidden=!id||p.status!=='done';
- openDrawer('proj');
- if(id)renderProjTasks();else $('p_name').focus();
+ if(id){
+  $('pQuickTask').value='';
+  renderProjDetail(p);
+  setProjMode('view');
+  openDrawer('proj');
+ }else{
+  populateProjForm(p,true);
+  setProjMode('edit');
+  openDrawer('proj');
+  $('p_name').focus();
+ }
 }
+$('pToEdit').onclick=()=>{
+ if(!S.editProj)return;
+ const cur=proj(S.editProj.id)||S.editProj;
+ S.editProj={...cur,_new:false};
+ populateProjForm(cur,false);
+ setProjMode('edit');
+};
+$('pToView').onclick=()=>{
+ if(!S.editProj||S.editProj._new)return;
+ const cur=proj(S.editProj.id)||S.editProj;
+ S.editProj={...cur,_new:false};
+ renderProjDetail(cur);
+ setProjMode('view');
+};
 $('p_page').addEventListener('change',e=>fillCat($('p_cat'),e.target.value,''));
 function readProj(){
  const p={...S.editProj};delete p._new;
  Object.assign(p,{name:$('p_name').value.trim(),status:$('p_status').value,kind:$('p_kind').value,desc:$('p_desc').value.trim(),summary:$('p_summary').value.trim(),page:$('p_page').value,cat:$('p_cat').value});
  return p;
 }
-$('fProj').addEventListener('submit',e=>{e.preventDefault();const p=readProj();if(!p.name)return;put('projects',p);closeDrawers()});
-$('pCopySum').onclick=async()=>{
- const txt=$('p_summary').value.trim();if(!txt){toast('ยังไม่มีสรุปผลงาน');return}
+$('fProj').addEventListener('submit',e=>{
+ e.preventDefault();const p=readProj();if(!p.name)return;
+ const wasNew=S.editProj?._new;
+ put('projects',p);
+ if(wasNew){closeDrawers()}else{S.editProj={...p,_new:false};renderProjDetail(p);setProjMode('view');toast('บันทึกโครงการแล้ว')}
+});
+$('pCopySum').onclick=$('pvCopySum').onclick=async()=>{
+ const cur=proj(S.editProj?.id);
+ const txt=(S.projMode==='edit'?$('p_summary').value:(cur?.summary||'')).trim();
+ if(!txt){toast('ยังไม่มีสรุปผลงาน');return}
  try{await navigator.clipboard.writeText(txt);toast('คัดลอกสรุปผลงานแล้ว')}catch(_){toast('คัดลอกไม่สำเร็จ')}
 };
 $('pCloseProj').onclick=async()=>{
  if(!S.editProj||S.editProj._new)return;
  const id=S.editProj.id;
  try{
-  const res=await call('POST','/api/projects/'+encodeURIComponent(id)+'/close',{summary:$('p_summary').value.trim()});
+  const res=await call('POST','/api/projects/'+encodeURIComponent(id)+'/close',{});
   await load();
   openProj(id);
   toast(`ปิดโครงการแล้ว เก็บงาน ${res.archived_count} รายการเข้าคลัง`);
@@ -1200,7 +1279,7 @@ $('pReopenProj').onclick=async()=>{
 };
 function addProjQuickTask(){
  const title=$('pQuickTask').value.trim();if(!title||!S.editProj)return;
- const p=readProj();
+ const p=proj(S.editProj.id)||S.editProj;
  put('tasks',{id:uid(),title,project:p.id,status:'todo',priority:'normal',notes:'',eval:false,page:p.page||'',cat:p.cat||'',created:Date.now()});
  $('pQuickTask').value='';
  toast('เพิ่มงานในโครงการแล้ว');

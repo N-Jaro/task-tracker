@@ -440,6 +440,7 @@ dialog form{padding:18px;display:grid;gap:12px}
    <label for="round" style="font-weight:600;font-size:13.5px">รอบประเมิน</label>
    <select id="round"></select>
    <span id="roundSpan" style="color:var(--mute);font-size:13px"></span>
+   <button type="button" class="pri" id="addEo" style="margin-left:auto">+ เพิ่มรายการ E-Office</button>
   </div>
   <div class="legend">
    <span><span class="pill warn">ข้อมูลไม่ครบ</span> ขาดวันที่ ประเภท สัดส่วน หรือหลักฐาน</span>
@@ -1489,6 +1490,7 @@ document.addEventListener('keydown',e=>{
 });
 
 $('addProject').onclick=()=>openProj(null);
+$('addEo').onclick=()=>openTask(null,{status:'done',eval:true,date:today(),share:1});
 $('mobFilter').onclick=()=>{
  const v=view(),bar=document.querySelector(`#v-${v} .bar`);
  if(!bar)return;
